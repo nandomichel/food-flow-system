@@ -1,0 +1,170 @@
+/* ==========================================================================
+   FoodFlow - Design System & Global Theme Variables (Dark Premium)
+   ========================================================================== */
+
+@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap');
+
+:root {
+    /* Color Palette */
+    --bg-base: #0b0f19;          /* Deep Slate Dark */
+    --bg-surface: #131b2e;       /* Deep Ocean Blue-Grey */
+    --bg-surface-elevated: #1e294b; /* Lighter surface for containers */
+    --border-color: #2e3d60;     /* Sleek subtle borders */
+    --border-glow: rgba(251, 146, 60, 0.15); /* Accent border glow */
+
+    /* Brand Accents */
+    --primary: #f97316;          /* Neon Orange/Amber */
+    --primary-hover: #ea580c;
+    --primary-glow: rgba(249, 115, 22, 0.3);
+    
+    --secondary: #6366f1;        /* Royal Indigo */
+    --secondary-hover: #4f46e5;
+    --secondary-glow: rgba(99, 102, 241, 0.2);
+
+    /* Feedback Status */
+    --success: #10b981;          /* Emerald Green */
+    --success-glow: rgba(16, 185, 129, 0.2);
+    --warning: #f59e0b;          /* Warm Yellow */
+    --warning-glow: rgba(245, 158, 11, 0.2);
+    --danger: #ef4444;           /* Coral Red */
+    --danger-glow: rgba(239, 68, 68, 0.2);
+    --info: #0ea5e9;             /* Sky Blue */
+
+    /* Text Colors */
+    --text-primary: #f8fafc;     /* Ice White */
+    --text-secondary: #94a3b8;   /* Cool Grey */
+    --text-muted: #64748b;       /* Darker Muted Grey */
+
+    /* Typography */
+    --font-heading: 'Outfit', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    --font-body: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+
+    /* Shadows & Glows */
+    --shadow-sm: 0 2px 8px -1px rgba(0, 0, 0, 0.2);
+    --shadow-md: 0 4px 20px -2px rgba(0, 0, 0, 0.3);
+    --shadow-lg: 0 10px 30px -5px rgba(0, 0, 0, 0.4);
+    --glow-card: 0 0 15px 0 rgba(99, 102, 241, 0.05);
+
+    /* Border Radius */
+    --radius-sm: 8px;
+    --radius-md: 14px;
+    --radius-lg: 20px;
+    --radius-full: 9999px;
+
+    /* Transitions */
+    --transition-fast: 0.15s ease;
+    --transition-normal: 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+    --transition-slow: 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+
+    /* Glassmorphism backdrop */
+    --glass-backdrop: blur(12px);
+    --glass-bg: rgba(19, 27, 46, 0.7);
+    --glass-border: rgba(255, 255, 255, 0.06);
+}
+
+/* Base Reset & Styles */
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+}
+
+body {
+    background-color: var(--bg-base);
+    color: var(--text-primary);
+    font-family: var(--font-body);
+    font-size: 16px;
+    line-height: 1.5;
+    overflow-x: hidden;
+    min-height: 100vh;
+    background-image: 
+        radial-gradient(at 0% 0%, rgba(99, 102, 241, 0.08) 0px, transparent 50%),
+        radial-gradient(at 100% 100%, rgba(249, 115, 22, 0.05) 0px, transparent 50%);
+    background-attachment: fixed;
+}
+
+h1, h2, h3, h4, h5, h6 {
+    font-family: var(--font-heading);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1.2;
+    color: var(--text-primary);
+}
+
+a {
+    color: var(--primary);
+    text-decoration: none;
+    transition: var(--transition-fast);
+}
+
+a:hover {
+    color: var(--primary-hover);
+}
+
+/* Scrollbar styling */
+::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+}
+
+::-webkit-scrollbar-track {
+    background: var(--bg-base);
+}
+
+::-webkit-scrollbar-thumb {
+    background: var(--border-color);
+    border-radius: var(--radius-full);
+}
+
+::-webkit-scrollbar-thumb:hover {
+    background: var(--text-muted);
+}
+
+/* Animations */
+@keyframes fadeIn {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes pulseGlow {
+    0%, 100% { box-shadow: 0 0 10px 0 rgba(249, 115, 22, 0.15); }
+    50% { box-shadow: 0 0 20px 5px rgba(249, 115, 22, 0.3); }
+}
+
+@keyframes spin-slow {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+}
+
+.animate-fade-in {
+    animation: fadeIn var(--transition-normal) forwards;
+}
+
+/* Utilities */
+.text-gradient {
+    background: linear-gradient(135deg, var(--text-primary) 30%, var(--primary) 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+}
+
+.text-gradient-purple {
+    background: linear-gradient(135deg, var(--text-primary) 30%, var(--secondary) 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+}
+
+.glass-card {
+    background: var(--glass-bg);
+    backdrop-filter: var(--glass-backdrop);
+    -webkit-backdrop-filter: var(--glass-backdrop);
+    border: 1px solid var(--glass-border);
+    box-shadow: var(--shadow-md), var(--glow-card);
+    border-radius: var(--radius-md);
+    transition: var(--transition-normal);
+}
+
+.glass-card:hover {
+    border-color: rgba(255, 255, 255, 0.12);
+    box-shadow: var(--shadow-lg), 0 0 25px 0 rgba(99, 102, 241, 0.08);
+}

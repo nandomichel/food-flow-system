@@ -1,0 +1,41 @@
+# ==========================================================================
+# FoodFlow - Render.com Infrastructure as Code (render.yaml)
+# Pre-configured for automated deploys and Google's Jules self-healing integration.
+# ==========================================================================
+
+services:
+  - type: web
+    name: foodflow-suite
+    env: static
+    buildCommand: "" # Static site - no compilation needed
+    publishPath: "." # Serves the root directory containing index.html, client.html, etc.
+    pullRequestPreviewsEnabled: true
+    
+    headers:
+      - path: /*
+        headers:
+          - key: Cache-Control
+            value: public, max-age=0, must-revalidate
+          - key: Access-Control-Allow-Origin
+            value: "*"
+            
+    routes:
+      # Clear URLs handling
+      - type: rewrite
+        from: /client
+        to: /client.html
+      - type: rewrite
+        from: /kitchen
+        to: /kitchen.html
+      - type: rewrite
+        from: /waiter
+        to: /waiter.html
+      - type: rewrite
+        from: /driver
+        to: /driver.html
+      - type: rewrite
+        from: /cashier
+        to: /cashier.html
+      - type: rewrite
+        from: /owner
+        to: /owner.html

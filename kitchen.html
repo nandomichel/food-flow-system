@@ -1,0 +1,632 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FoodFlow - Monitor da Cozinha</title>
+    
+    <!-- Stylesheets -->
+    <link rel="stylesheet" href="css/theme.css">
+    <link rel="stylesheet" href="css/components.css">
+    
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    
+    <style>
+        body {
+            background-color: #080b11;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        /* Top Bar */
+        .kitchen-topbar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 15px 25px;
+            background: var(--bg-surface);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-md);
+            margin-bottom: 20px;
+        }
+
+        .system-status {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 0.9rem;
+            font-weight: 600;
+        }
+
+        .status-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: var(--success);
+            animation: pulse-active 1.5s infinite;
+        }
+
+        @keyframes pulse-active {
+            0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.4); }
+            70% { box-shadow: 0 0 0 6px rgba(16, 185, 129, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+        }
+
+        /* Kanban Layout */
+        .kanban-board {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 20px;
+            flex-grow: 1;
+            overflow: hidden;
+            height: calc(100vh - 120px);
+        }
+
+        .kanban-column {
+            background: rgba(19, 27, 46, 0.5);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-lg);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            height: 100%;
+        }
+
+        .column-header {
+            padding: 15px 20px;
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: var(--bg-surface);
+        }
+
+        .column-title {
+            font-size: 1.1rem;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .card-count {
+            background: var(--bg-surface-elevated);
+            color: var(--text-secondary);
+            font-size: 0.8rem;
+            font-weight: 700;
+            padding: 3px 8px;
+            border-radius: var(--radius-full);
+            border: 1px solid var(--border-color);
+        }
+
+        .column-body {
+            flex-grow: 1;
+            overflow-y: auto;
+            padding: 15px;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        /* Kanban Cards */
+        .kitchen-card {
+            background: var(--bg-surface);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-md);
+            padding: 18px;
+            transition: var(--transition-normal);
+            position: relative;
+            animation: fadeIn 0.4s ease;
+        }
+
+        .kitchen-card::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 5px;
+            height: 100%;
+            border-radius: var(--radius-sm) 0 0 var(--radius-sm);
+        }
+
+        /* Border indicator colors for duration alert */
+        .kitchen-card.time-ok::after { background: var(--success); }
+        .kitchen-card.time-warning::after { background: var(--warning); }
+        .kitchen-card.time-danger::after { background: var(--danger); }
+
+        .card-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 12px;
+            border-bottom: 1px dashed rgba(255,255,255,0.05);
+            padding-bottom: 8px;
+        }
+
+        .card-order-id {
+            font-family: var(--font-heading);
+            font-weight: bold;
+            font-size: 1.05rem;
+            color: var(--text-primary);
+        }
+
+        .card-meta {
+            font-size: 0.78rem;
+            color: var(--text-secondary);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .card-time {
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .card-items-list {
+            margin-bottom: 15px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .kitchen-item-row {
+            display: flex;
+            flex-direction: column;
+            font-size: 0.95rem;
+        }
+
+        .kitchen-item-header {
+            display: flex;
+            justify-content: space-between;
+            font-weight: 600;
+        }
+
+        .kitchen-item-notes {
+            font-size: 0.8rem;
+            color: var(--primary);
+            font-style: italic;
+            margin-top: 2px;
+            padding-left: 10px;
+            border-left: 2px solid var(--primary);
+        }
+
+        .card-actions {
+            display: flex;
+            gap: 10px;
+            margin-top: 10px;
+        }
+
+        .card-actions button {
+            flex: 1;
+        }
+
+        /* Thermal Printer overlay simulation */
+        .printer-console-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(5,8,16,0.85);
+            backdrop-filter: blur(5px);
+            z-index: 500;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            opacity: 0;
+            pointer-events: none;
+            transition: var(--transition-normal);
+        }
+
+        .printer-console-overlay.active {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .receipt-paper {
+            background: #ffffff;
+            color: #000000;
+            width: 320px; /* Standard 80mm thermal width */
+            box-shadow: 0 10px 40px rgba(0,0,0,0.8);
+            font-family: 'Courier New', Courier, monospace;
+            padding: 25px 20px;
+            font-size: 0.8rem;
+            line-height: 1.4;
+            max-height: 90vh;
+            overflow-y: auto;
+            border-radius: 4px;
+            position: relative;
+        }
+
+        .receipt-cut-edge {
+            background: linear-gradient(-45deg, transparent 4px, #ffffff 0), linear-gradient(45deg, transparent 4px, #ffffff 0);
+            background-repeat: repeat-x;
+            background-size: 8px 8px;
+            content: "";
+            display: block;
+            height: 8px;
+            width: 100%;
+            position: absolute;
+            bottom: -8px;
+            left: 0;
+        }
+
+        .receipt-header {
+            text-align: center;
+            margin-bottom: 15px;
+            border-bottom: 1px dashed #000000;
+            padding-bottom: 10px;
+        }
+
+        .receipt-row {
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .bluetooth-connecting-box {
+            text-align: center;
+            margin-bottom: 20px;
+            color: var(--info);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            font-family: var(--font-body);
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Sound for new orders notification -->
+    <audio id="notif-sound" src="https://assets.mixkit.co/active_storage/sfx/2869/2869-84.wav" preload="auto"></audio>
+
+    <!-- Top Bar -->
+    <header class="kitchen-topbar">
+        <div>
+            <h2 class="text-gradient-purple" style="font-size:1.5rem;">Cozinha Realtime • Monitor de Produção</h2>
+        </div>
+        <div style="display:flex; gap:20px; align-items:center;">
+            <button class="btn btn-outline btn-sm" onclick="connectBluetoothPrinter()">
+                <i data-lucide="printer"></i> Configurar Impressora Bluetooth
+            </button>
+            <div class="system-status">
+                <span class="status-dot"></span>
+                <span>CONEXÃO LIVE ACTIVA</span>
+            </div>
+        </div>
+    </header>
+
+    <!-- Kanban Board -->
+    <main class="kanban-board">
+        
+        <!-- Column 1: Pendentes (Não iniciados) -->
+        <div class="kanban-column">
+            <div class="column-header">
+                <h3 class="column-title"><i data-lucide="clock" style="color:var(--danger)"></i> Pendentes</h3>
+                <span class="card-count" id="count-pending">0</span>
+            </div>
+            <div class="column-body" id="col-pending">
+                <!-- Cards injected here -->
+            </div>
+        </div>
+
+        <!-- Column 2: Preparando (Em Produção) -->
+        <div class="kanban-column">
+            <div class="column-header">
+                <h3 class="column-title"><i data-lucide="flame" style="color:var(--warning)"></i> Em Preparo</h3>
+                <span class="card-count" id="count-preparing">0</span>
+            </div>
+            <div class="column-body" id="col-preparing">
+                <!-- Cards injected here -->
+            </div>
+        </div>
+
+        <!-- Column 3: Prontos (Prontos p/ Retirada ou Despacho) -->
+        <div class="kanban-column">
+            <div class="column-header">
+                <h3 class="column-title"><i data-lucide="check-circle-2" style="color:var(--success)"></i> Pronto / Despacho</h3>
+                <span class="card-count" id="count-ready">0</span>
+            </div>
+            <div class="column-body" id="col-ready">
+                <!-- Cards injected here -->
+            </div>
+        </div>
+
+    </main>
+
+    <!-- Bluetooth Receipt Simulation Overlay -->
+    <div class="printer-console-overlay" id="printer-modal">
+        <div style="display:flex; flex-direction:column; align-items:center; gap:20px;">
+            <div class="bluetooth-connecting-box" id="bt-status">
+                <div class="spinner" style="border-top-color:var(--info); width:18px; height:18px;"></div>
+                <span>Transmitindo via Bluetooth para Impressora ESC/POS...</span>
+            </div>
+            
+            <!-- Receipt Paper -->
+            <div class="receipt-paper" id="receipt-paper-content">
+                <!-- Receipts dynamically populated -->
+            </div>
+            
+            <button class="btn btn-primary" onclick="closePrinterModal()">Fechar Cupom &amp; Colar na Embalagem</button>
+        </div>
+    </div>
+
+    <!-- Scripts -->
+    <script src="js/database.js"></script>
+    <script src="js/auth.js"></script>
+    <script>
+        // Init Lucide
+        lucide.createIcons();
+
+        // Local Store
+        let orders = [];
+
+        // Load & Listen to Realtime orders
+        function fetchAndRenderOrders() {
+            orders = window.DB.getOrders();
+            renderKanban();
+        }
+
+        // Subscribe to real-time order updates across all open tabs!
+        window.DB.subscribe('orders_changed', (updatedOrders) => {
+            // Compare count of pending to play sound
+            const prevPendingCount = orders.filter(o => o.status === 'pending').length;
+            const newPendingCount = updatedOrders.filter(o => o.status === 'pending').length;
+            
+            orders = updatedOrders;
+            renderKanban();
+
+            if (newPendingCount > prevPendingCount) {
+                // Play notification bell sound for new order!
+                const sound = document.getElementById('notif-sound');
+                sound.play().catch(e => console.log('Audio autoplay blocked initially'));
+            }
+        });
+
+        function renderKanban() {
+            const colPending = document.getElementById('col-pending');
+            const colPreparing = document.getElementById('col-preparing');
+            const colReady = document.getElementById('col-ready');
+
+            // Clear columns
+            colPending.innerHTML = '';
+            colPreparing.innerHTML = '';
+            colReady.innerHTML = '';
+
+            // Filter active orders (not fully completed/cancelled for kitchen screen)
+            const activeOrders = orders.filter(o => o.status !== 'completed' && o.status !== 'cancelled');
+
+            // Counters
+            let pendingCount = 0;
+            let preparingCount = 0;
+            let readyCount = 0;
+
+            // Sort by chronological queue position (FIFO)
+            activeOrders.sort((a, b) => a.queue_position - b.queue_position);
+
+            activeOrders.forEach(order => {
+                // Calculate wait time
+                const minutesElapsed = Math.floor((Date.now() - new Date(order.created_at).getTime()) / (60 * 1000));
+                
+                // Set alert class based on preparation time
+                let alertClass = 'time-ok';
+                if (minutesElapsed >= 10 && minutesElapsed < 18) alertClass = 'time-warning';
+                if (minutesElapsed >= 18) alertClass = 'time-danger';
+
+                const card = document.createElement('div');
+                card.className = `kitchen-card ${alertClass}`;
+                
+                // Build items text list
+                let itemsHtml = '';
+                order.items.forEach(item => {
+                    itemsHtml += `
+                        <div class="kitchen-item-row">
+                            <div class="kitchen-item-header">
+                                <span>${item.quantity}x **${item.name}**</span>
+                            </div>
+                            ${item.notes ? `<span class="kitchen-item-notes">${item.notes.toUpperCase()}</span>` : ''}
+                        </div>
+                    `;
+                });
+
+                // Format list syntax
+                itemsHtml = itemsHtml.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+
+                // Build actions buttons
+                let actionButtons = '';
+                if (order.status === 'pending') {
+                    actionButtons = `
+                        <button class="btn btn-secondary btn-sm" onclick="changeStatus('${order.id}', 'preparing')">
+                            Iniciar Preparo <i data-lucide="play"></i>
+                        </button>
+                    `;
+                } else if (order.status === 'preparing') {
+                    actionButtons = `
+                        <button class="btn btn-success btn-sm" onclick="finishPreparation('${order.id}')">
+                            Pronto / Emitir Etiqueta <i data-lucide="check"></i>
+                        </button>
+                    `;
+                } else if (order.status === 'ready') {
+                    const actionLabel = order.type === 'delivery' ? 'Despachar Entrega' : 'Entregar na Mesa';
+                    const iconName = order.type === 'delivery' ? 'bike' : 'hand-metal';
+                    actionButtons = `
+                        <button class="btn btn-outline btn-sm" onclick="changeStatus('${order.id}', 'completed')">
+                            ${actionLabel} <i data-lucide="${iconName}"></i>
+                        </button>
+                    `;
+                }
+
+                card.innerHTML = `
+                    <div class="card-top">
+                        <span class="card-order-id">${order.id} [Mesa ${order.table_id ? order.table_id.replace('t','') : 'Delivery'}]</span>
+                        <div class="card-meta">
+                            <span class="card-time"><i data-lucide="clock" style="width:12px; height:12px;"></i> ${minutesElapsed} min</span>
+                        </div>
+                    </div>
+                    <div class="card-items-list">
+                        ${itemsHtml}
+                    </div>
+                    <div style="font-size:0.75rem; color:var(--text-muted); margin-bottom:10px;">
+                        Fila: #${order.queue_position} • Lançado às: ${new Date(order.created_at).toLocaleTimeString()}
+                    </div>
+                    <div class="card-actions">
+                        ${actionButtons}
+                    </div>
+                `;
+
+                // Append card to corresponding column
+                if (order.status === 'pending') {
+                    colPending.appendChild(card);
+                    pendingCount++;
+                } else if (order.status === 'preparing') {
+                    colPreparing.appendChild(card);
+                    preparingCount++;
+                } else if (order.status === 'ready') {
+                    colReady.appendChild(card);
+                    readyCount++;
+                }
+            });
+
+            // Update badges
+            document.getElementById('count-pending').textContent = pendingCount;
+            document.getElementById('count-preparing').textContent = preparingCount;
+            document.getElementById('count-ready').textContent = readyCount;
+
+            lucide.createIcons();
+        }
+
+        function changeStatus(orderId, nextStatus) {
+            window.DB.updateOrderStatus(orderId, nextStatus);
+        }
+
+        function finishPreparation(orderId) {
+            // 1. Move to ready in database
+            window.DB.updateOrderStatus(orderId, 'ready');
+
+            // 2. Simulate thermal ticket print via Bluetooth immediately!
+            simulateBluetoothTicket(orderId);
+        }
+
+        // Bluetooth Print Simulation
+        function simulateBluetoothTicket(orderId) {
+            const order = orders.find(o => o.id === orderId);
+            if (!order) return;
+
+            const modal = document.getElementById('printer-modal');
+            const statusBox = document.getElementById('bt-status');
+            const receipt = document.getElementById('receipt-paper-content');
+
+            // Open overlay
+            modal.classList.add('active');
+            statusBox.style.color = 'var(--info)';
+            statusBox.innerHTML = `
+                <div class="spinner" style="border-top-color:var(--info); width:18px; height:18px;"></div>
+                <span>Transmitindo via Bluetooth p/ MPT-II (ESC/POS)...</span>
+            `;
+
+            // Format ESC/POS simulated receipt layout
+            let receiptItemsHtml = '';
+            order.items.forEach(item => {
+                receiptItemsHtml += `
+                    <div class="receipt-row">
+                        <span>${item.quantity}x ${item.name.substring(0,20)}</span>
+                        <span>R$ ${(item.price * item.quantity).toFixed(2)}</span>
+                    </div>
+                    ${item.notes ? `<div style="font-weight:bold; margin-bottom:5px;">&gt;&gt; OBS: ${item.notes.toUpperCase()}</div>` : ''}
+                `;
+            });
+
+            const totalCommissionText = order.commission_value.toFixed(2);
+            
+            setTimeout(() => {
+                // Change status to connected
+                statusBox.innerHTML = `<i data-lucide="check-circle" style="color:var(--success)"></i> <span style="color:var(--success)">Impressão Concluída com Sucesso no Bluetooth MPT-II!</span>`;
+                lucide.createIcons();
+
+                // Draw high fidelity thermal ticket
+                receipt.innerHTML = `
+                    <div class="receipt-header">
+                        <strong style="font-size:1.1rem;">BURGER LOUNGE & GRILL</strong><br>
+                        <span>Av. Paulista, 1000 - SP</span><br>
+                        <span>CNPJ: 12.345.678/0001-99</span><br>
+                        <span>------------------------</span><br>
+                        <strong>IDENTIFICAÇÃO DE ENTREGA</strong>
+                    </div>
+                    
+                    <div>
+                        <strong>PEDIDO: ${order.id}</strong><br>
+                        <strong>TIPO: ${order.type.toUpperCase()} ${order.table_id ? `[MESA ${order.table_id.replace('t','')}]` : '[DELIVERY]'}</strong><br>
+                        <span>Data: ${new Date(order.created_at).toLocaleDateString()} ${new Date(order.created_at).toLocaleTimeString()}</span><br>
+                        <span>Fila: #${order.queue_position}</span><br>
+                        <span>------------------------</span>
+                    </div>
+                    
+                    <div style="margin: 10px 0;">
+                        ${receiptItemsHtml}
+                        <span>------------------------</span>
+                    </div>
+
+                    <div style="margin-bottom:15px;">
+                        <div class="receipt-row" style="font-weight:bold;">
+                            <span>SUBTOTAL:</span>
+                            <span>R$ ${order.subtotal.toFixed(2)}</span>
+                        </div>
+                        <div class="receipt-row" style="font-weight:bold;">
+                            <span>TAXA ENTREGA:</span>
+                            <span>R$ ${order.delivery_fee.toFixed(2)}</span>
+                        </div>
+                        <div class="receipt-row" style="font-weight:bold; font-size: 0.9rem;">
+                            <span>TOTAL DO PEDIDO:</span>
+                            <span>R$ ${order.total.toFixed(2)}</span>
+                        </div>
+                        <div class="receipt-row" style="font-size:0.7rem; font-style:italic;">
+                            <span>Faixa Fiscal Estimada:</span>
+                            <span>6% (R$ ${(order.total*0.06).toFixed(2)})</span>
+                        </div>
+                        <div class="receipt-row" style="font-size:0.7rem; font-style:italic;">
+                            <span>Taxa de Sistema (12%):</span>
+                            <span>R$ ${totalCommissionText}</span>
+                        </div>
+                        <span>------------------------</span>
+                    </div>
+
+                    <div style="text-align:center;">
+                        <span>SCAN DE ROTA MOTOBOY</span><br><br>
+                        <div style="background: white; padding: 5px; width: 100px; height: 100px; margin: 0 auto 5px auto;">
+                            <!-- Simulated delivery tracking code -->
+                            <svg viewBox="0 0 100 100" style="width:100%; height:100%">
+                                <rect width="100" height="100" fill="white" />
+                                <path d="M5,5 h20 v20 h-25 z M75,5 h20 v20 h-25 z M5,75 h20 v20 h-25 z M45,45 h10 v10 h-10 z" fill="#000000" />
+                                <rect x="35" y="15" width="20" height="5" fill="#000000" />
+                                <rect x="15" y="35" width="5" height="20" fill="#000000" />
+                            </svg>
+                        </div>
+                        <strong style="font-size:0.7rem;">FOODFLOW SMART ROUTING</strong>
+                    </div>
+                    <div class="receipt-cut-edge"></div>
+                `;
+            }, 1000);
+        }
+
+        function closePrinterModal() {
+            document.getElementById('printer-modal').classList.remove('active');
+        }
+
+        function connectBluetoothPrinter() {
+            alert("Buscando dispositivos Bluetooth... Impressora térmica 'MPT-II (ESC/POS)' pareada e selecionada como padrão para este celular/tablet!");
+        }
+
+        // Set interval to update wait times on cards dynamically every 30 seconds
+        setInterval(renderKanban, 30000);
+
+        // Initial Load
+        fetchAndRenderOrders();
+    </script>
+</body>
+</html>

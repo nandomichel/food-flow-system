@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FoodFlow - Frente de Caixa (PDV)</title>
+    
+    <!-- Stylesheets -->
+    <link rel="stylesheet" href="css/theme.css">
+    <link rel="stylesheet" href="css/components.css">
+    
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    
+    <style>
+        body {
+            background-color: #0b0f19;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        /* Top Header */
+        .pdv-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 15px 30px;
+            background: var(--bg-surface);
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        /* 3-Column Layout */
+        .pdv-container {
+            display: grid;
+            grid-template-columns: 2.2fr 1.8fr 1.5fr; /* 3-columns */
+            flex-grow: 1;
+            overflow: hidden;
+            height: calc(100vh - 75px);
+        }
+
+        .pdv-column {
+            display: flex;
+            flex-direction: column;
+            border-right: 1px solid var(--border-color);
+            overflow: hidden;
+            height: 100%;
+            background: rgba(19, 27, 46, 0.2);
+        }
+
+        .pdv-column:last-child {
+            border-right: none;
+        }
+
+        .column-header-pdv {
+            padding: 15px 20px;
+            border-bottom: 1px solid var(--border-color);
+            background: var(--bg-surface);
+            font-size: 1.05rem;
+            font-family: var(--font-heading);
+            font-weight: 700;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .column-scroll {
+            flex-grow: 1;
+            overflow-y: auto;
+            padding: 20px;
+        }
+
+        /* Grid card list for active orders */
+        .order-pdv-list {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        .order-pdv-card {
+            background: var(--bg-surface);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-md);
+            padding: 15px;
+            cursor: pointer;
+            transition: var(--transition-normal);
+            animation: fadeIn 0.4s ease;
+        }
+
+        .order-pdv-card:hover {
+            border-color: var(--primary);
+            box-shadow: 0 4px 15px rgba(249, 115, 22, 0.05);
+        }
+
+        .order-pdv-card.selected {
+            border-color: var(--primary);
+            background: rgba(249, 115, 22, 0.03);
+            box-shadow: 0 0 15px rgba(249, 115, 22, 0.1);
+        }
+
+        .pdv-card-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+        }
+
+        /* Catalog grid for quick addition */
+        .catalog-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+            gap: 12px;
+        }
+
+        .catalog-card {
+            background: var(--bg-surface);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-sm);
+            padding: 12px;
+            text-align: center;
+            cursor: pointer;
+            transition: var(--transition-normal);
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            height: 110px;
+        }
+
+        .catalog-card:hover {
+            border-color: var(--secondary);
+            transform: translateY(-2px);
+            background: rgba(99, 102, 241, 0.03);
+        }
+
+        /* Checkout summary */
+        .checkout-summary-box {
+            background: rgba(15, 23, 42, 0.6);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-md);
+            padding: 15px;
+            margin-bottom: 20px;
+        }
+
+        .checkout-row {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 8px;
+            font-size: 0.9rem;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- PDV Top Header -->
+    <header class="pdv-header">
+        <div style="display:flex; align-items:center; gap:12px;">
+            <div style="background:var(--primary-glow); color:var(--primary); width:40px; height:40px; border-radius:var(--radius-sm); display:flex; align-items:center; justify-content:center;">
+                <i data-lucide="monitor"></i>
+            </div>
+            <div>
+                <h2 class="text-gradient" style="font-size:1.4rem;">FoodFlow Front-of-House</h2>
+                <span style="font-size:0.75rem; color:var(--text-secondary);">PDV Operador • Caixa Aberto</span>
+            </div>
+        </div>
+        
+        <div style="display:flex; gap:20px; align-items:center;">
+            <div style="text-align:right;">
+                <span style="font-size:0.75rem; color:var(--text-secondary);">Vendas Hoje</span><br>
+                <strong style="color:var(--success); font-size:1.1rem;" id="cashier-today-total">R$ 0,00</strong>
+            </div>
+            <button class="btn btn-outline btn-sm" onclick="alert('Caixa fechado! Relatório enviado ao Dono.')"><i data-lucide="lock"></i> Fechar Turno</button>
+        </div>
+    </header>
+
+    <!-- 3-Column Container -->
+    <main class="pdv-container">
+        
+        <!-- Column 1: Active Live Orders Queue -->
+        <section class="pdv-column">
+            <div class="column-header-pdv">
+                <span>Fila Geral Realtime</span>
+                <span class="card-count" id="active-queue-count">0 Ativos</span>
+            </div>
+            <div class="column-scroll">
+                <div class="order-pdv-list" id="pdv-orders-queue">
+                    <!-- Dynamic active order cards -->
+                </div>
+            </div>
+        </section>
+
+        <!-- Column 2: PDV Launcher (Fast Counter/Mesa Lancement) -->
+        <section class="pdv-column">
+            <div class="column-header-pdv">
+                <span>Lançar Balcão / Mesa Rápido</span>
+                <span style="font-size:0.8rem; color:var(--text-secondary);">Mesa 3 Selecionada</span>
+            </div>
+            <div class="column-scroll">
+                <div class="form-group">
+                    <label class="form-label">Tipo de Lançamento:</label>
+                    <div style="display:flex; gap:10px;">
+                        <button class="btn btn-secondary btn-sm" id="btn-type-balcao" style="flex:1;" onclick="setLaunchType('takeaway')">Balcão (Levar)</button>
+                        <button class="btn btn-outline btn-sm" id="btn-type-mesa" style="flex:1;" onclick="setLaunchType('table')">Mesa Consumo</button>
+                    </div>
+                </div>
+                
+                <div class="form-group" id="mesa-select-box" style="display:none;">
+                    <label class="form-label">Número da Mesa:</label>
+                    <select class="form-input" id="sel-mesa-num">
+                        <option value="t1">Mesa 1</option>
+                        <option value="t2">Mesa 2</option>
+                        <option value="t4">Mesa 4</option>
+                        <option value="t5">Mesa 5</option>
+                    </select>
+                </div>
+
+                <h4 style="font-size:0.9rem; color:var(--text-secondary); margin-bottom:12px; text-transform:uppercase;">Cardápio Express</h4>
+                <div class="catalog-grid" id="pdv-catalog-list">
+                    <!-- Dynamic catalog grid items -->
+                </div>
+            </div>
+        </section>
+
+        <!-- Column 3: Active Checkout Terminal -->
+        <section class="pdv-column">
+            <div class="column-header-pdv">
+                <span>Terminal de Pagamento</span>
+                <i data-lucide="credit-card" style="color:var(--primary)"></i>
+            </div>
+            
+            <div class="column-scroll" style="display:flex; flex-direction:column; justify-content:space-between; height:100%;">
+                
+                <div id="checkout-terminal-empty" style="text-align:center; padding:40px 0; color:var(--text-muted);">
+                    <i data-lucide="inbox" style="width:48px; height:48px; margin-bottom:12px; opacity:0.5;"></i>
+                    <p style="font-size:0.9rem;">Selecione um pedido na fila à esquerda para processar o fechamento.</p>
+                </div>
+
+                <div id="checkout-terminal-active" style="display:none; flex-grow:1;">
+                    <h3 style="font-size:1.15rem; margin-bottom:15px; color:var(--text-primary);" id="term-order-id">PEDIDO #ORD-101</h3>
+                    
+                    <div style="background:rgba(0,0,0,0.2); border-radius:var(--radius-md); padding:10px 15px; max-height:160px; overflow-y:auto; margin-bottom:20px;" id="term-items-list">
+                        <!-- Items row -->
+                    </div>
+
+                    <div class="checkout-summary-box">
+                        <div class="checkout-row">
+                            <span>Subtotal:</span>
+                            <strong id="term-subtotal">R$ 0,00</strong>
+                        </div>
+                        <div class="checkout-row">
+                            <span>Taxa Serviço:</span>
+                            <strong>R$ 0,00</strong>
+                        </div>
+                        <hr style="border:0; border-top:1px solid var(--border-color); margin:8px 0;">
+                        <div class="checkout-row" style="font-size:1.05rem;">
+                            <span>TOTAL GERAL:</span>
+                            <strong style="color:var(--primary); font-size:1.15rem;" id="term-total">R$ 0,00</strong>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">Meio de Recebimento:</label>
+                        <select class="form-input" id="term-payment-method">
+                            <option value="pix">PIX Copia e Cola / QRCode</option>
+                            <option value="credit_card">Cartão de Crédito</option>
+                            <option value="debit_card">Cartão de Débito</option>
+                            <option value="cash">Dinheiro Físico</option>
+                        </select>
+                    </div>
+
+                    <div style="display:flex; gap:12px; margin-top:20px;">
+                        <button class="btn btn-outline" style="flex:1;" onclick="cancelSelectedOrder()">Cancelar</button>
+                        <button class="btn btn-primary" style="flex:1.5;" onclick="processPdvPayment()">Confirmar Recebido <i data-lucide="check-circle"></i></button>
+                    </div>
+                </div>
+
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Scripts -->
+    <script src="js/database.js"></script>
+    <script src="js/auth.js"></script>
+    <script>
+        // Init Lucide
+        lucide.createIcons();
+
+        // Local state
+        let orders = [];
+        let catalog = window.DB.getMenu();
+        let selectedOrderId = null;
+        let launchType = 'takeaway';
+        let fastLaunchItems = [];
+
+        function fetchOrders() {
+            orders = window.DB.getOrders();
+            renderQueue();
+            updateDailyRevenue();
+        }
+
+        // Subscribes to real-time events to sync cashier grid
+        window.DB.subscribe('orders_changed', (updatedOrders) => {
+            orders = updatedOrders;
+            renderQueue();
+            updateDailyRevenue();
+            if (selectedOrderId) {
+                const refreshedOrder = orders.find(o => o.id === selectedOrderId);
+                if (refreshedOrder) {
+                    selectOrder(refreshedOrder.id);
+                } else {
+                    selectedOrderId = null;
+                    toggleTerminal(false);
+                }
+            }
+        });
+
+        function renderQueue() {
+            const queueList = document.getElementById('pdv-orders-queue');
+            queueList.innerHTML = '';
+
+            const activeOrders = orders.filter(o => o.status !== 'completed' && o.status !== 'cancelled');
+            document.getElementById('active-queue-count').textContent = `${activeOrders.length} Ativos`;
+
+            if (activeOrders.length === 0) {
+                queueList.innerHTML = `<p style="color:var(--text-muted); font-size:0.9rem; text-align:center; padding:40px 0;">Nenhum pedido ativo na fila.</p>`;
+                return;
+            }
+
+            // Sort by queue position (FIFO)
+            activeOrders.sort((a,b) => a.queue_position - b.queue_position);
+
+            activeOrders.forEach(order => {
+                const card = document.createElement('div');
+                card.className = `order-pdv-card ${selectedOrderId === order.id ? 'selected' : ''} animate-fade-in`;
+                card.onclick = () => selectOrder(order.id);
+
+                let badgeClass = 'badge-pending';
+                let statusLabel = 'Pendente';
+                if (order.status === 'preparing') { badgeClass = 'badge-preparing'; statusLabel = 'Preparo'; }
+                if (order.status === 'ready') { badgeClass = 'badge-ready'; statusLabel = 'Pronto/Fechamento'; }
+                if (order.status === 'delivering') { badgeClass = 'badge-delivery'; statusLabel = 'Entregando'; }
+
+                const typeLabel = order.type === 'table' ? `Mesa ${order.table_id ? order.table_id.replace('t','') : '?'}` : 'Balcão/Delivery';
+                const createdTime = new Date(order.created_at).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
+
+                card.innerHTML = `
+                    <div class="pdv-card-top">
+                        <strong class="card-order-id">${order.id} [${typeLabel}]</strong>
+                        <span class="badge ${badgeClass}">${statusLabel}</span>
+                    </div>
+                    <div style="display:flex; justify-content:space-between; font-size:0.8rem; color:var(--text-secondary);">
+                        <span>Itens: ${order.items.reduce((sum,i)=>sum+i.quantity, 0)} • Lançado às: ${createdTime}</span>
+                        <strong style="color:var(--primary); font-size:0.9rem;">R$ ${order.total.toFixed(2)}</strong>
+                    </div>
+                `;
+                queueList.appendChild(card);
+            });
+        }
+
+        function selectOrder(orderId) {
+            selectedOrderId = orderId;
+            
+            // Re-render queue to show selection border
+            const cards = document.querySelectorAll('.order-pdv-card');
+            cards.forEach(card => {
+                const isMatch = card.querySelector('.card-order-id').textContent.includes(orderId);
+                card.classList.toggle('selected', isMatch);
+            });
+
+            const order = orders.find(o => o.id === orderId);
+            if (order) {
+                toggleTerminal(true);
+                document.getElementById('term-order-id').textContent = `${order.id} [MESA ${order.table_id ? order.table_id.replace('t','') : 'DELIVERY/BALCÃO'}]`;
+                document.getElementById('term-subtotal').textContent = `R$ ${order.subtotal.toFixed(2).replace('.', ',')}`;
+                document.getElementById('term-total').textContent = `R$ ${order.total.toFixed(2).replace('.', ',')}`;
+                document.getElementById('term-payment-method').value = order.payment_method || 'pix';
+
+                // List items
+                const list = document.getElementById('term-items-list');
+                list.innerHTML = '';
+                order.items.forEach(item => {
+                    list.innerHTML += `
+                        <div style="display:flex; justify-content:space-between; font-size:0.85rem; padding: 6px 0; border-bottom: 1px solid rgba(255,255,255,0.02)">
+                            <span>${item.quantity}x ${item.name}</span>
+                            <strong>R$ ${(item.price * item.quantity).toFixed(2)}</strong>
+                        </div>
+                    `;
+                });
+            }
+        }
+
+        function toggleTerminal(show) {
+            document.getElementById('checkout-terminal-empty').style.display = show ? 'none' : 'block';
+            document.getElementById('checkout-terminal-active').style.display = show ? 'block' : 'none';
+        }
+
+        function setLaunchType(type) {
+            launchType = type;
+            document.getElementById('btn-type-balcao').className = type === 'takeaway' ? 'btn btn-secondary btn-sm' : 'btn btn-outline btn-sm';
+            document.getElementById('btn-type-mesa').className = type === 'table' ? 'btn btn-secondary btn-sm' : 'btn btn-outline btn-sm';
+            
+            document.getElementById('mesa-select-box').style.display = type === 'table' ? 'block' : 'none';
+        }
+
+        function renderCatalog() {
+            const list = document.getElementById('pdv-catalog-list');
+            list.innerHTML = '';
+
+            catalog.forEach(item => {
+                const card = document.createElement('div');
+                card.className = 'catalog-card animate-fade-in';
+                card.onclick = () => addCatalogItemFast(item.id);
+                card.innerHTML = `
+                    <span style="font-size:0.85rem; font-weight:600; text-overflow: ellipsis; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;">${item.name}</span>
+                    <strong style="font-size:0.9rem; color:var(--primary); margin-top:8px;">R$ ${item.price.toFixed(2)}</strong>
+                `;
+                list.appendChild(card);
+            });
+        }
+
+        function addCatalogItemFast(itemId) {
+            // Instantly creates a fast launch order
+            const item = catalog.find(c => c.id === itemId);
+            if (!item) return;
+
+            const ordersCount = orders.length;
+            const tableIdSelected = launchType === 'table' ? document.getElementById('sel-mesa-num').value : null;
+
+            const newPdvOrder = {
+                id: 'ord-' + Math.random().toString(36).substr(2, 5).toUpperCase(),
+                restaurant_id: 'rest-001',
+                table_id: tableIdSelected,
+                created_by: 'Operador de Caixa (Windows)',
+                type: launchType,
+                status: 'pending',
+                payment_status: 'pending',
+                payment_method: 'pix',
+                subtotal: item.price,
+                delivery_fee: 0,
+                total: item.price,
+                commission_value: Math.round((item.price * 0.12) * 100) / 100,
+                queue_position: ordersCount + 1,
+                items: [{ id: 'item-1', menu_item_id: item.id, name: item.name, quantity: 1, price: item.price, notes: 'Lançado no caixa' }]
+            };
+
+            window.DB.saveOrder(newPdvOrder);
+            alert(`Item ${item.name} lançado com sucesso! Pedido ${newPdvOrder.id} enviado em tempo real à cozinha.`);
+        }
+
+        function processPdvPayment() {
+            if (!selectedOrderId) return;
+            
+            const method = document.getElementById('term-payment-method').value;
+            const ordersDb = window.DB.getOrders();
+            const order = ordersDb.find(o => o.id === selectedOrderId);
+
+            if (order) {
+                order.status = 'completed';
+                order.payment_status = 'paid';
+                order.payment_method = method;
+                
+                window.DB.saveOrder(order);
+                alert(`Fechamento do Pedido ${order.id} efetuado com sucesso! Valor integral integrado ao caixa.`);
+                
+                selectedOrderId = null;
+                toggleTerminal(false);
+            }
+        }
+
+        function cancelSelectedOrder() {
+            if (selectedOrderId) {
+                window.DB.updateOrderStatus(selectedOrderId, 'cancelled');
+                alert(`Pedido ${selectedOrderId} cancelado pelo caixa.`);
+                selectedOrderId = null;
+                toggleTerminal(false);
+            }
+        }
+
+        function updateDailyRevenue() {
+            const financials = window.DB.getFinancials();
+            const todayStr = new Date().toISOString().split('T')[0];
+            const todayData = financials.find(f => f.date === todayStr);
+            const total = todayData ? todayData.totalSales : 0;
+            
+            document.getElementById('cashier-today-total').textContent = `R$ ${total.toLocaleString('pt-BR', {minimumFractionDigits: 2})}`;
+        }
+
+        // Init
+        fetchOrders();
+        renderCatalog();
+        setLaunchType('takeaway');
+    </script>
+</body>
+</html>

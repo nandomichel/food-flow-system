@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FoodFlow - Hub de Aplicativos e Gestão de Restaurantes</title>
+    <meta name="description" content="Ecossistema completo de aplicativos em tempo real para restaurantes com IA integrada: Cardápio com IA, Cozinha, Caixa, Garçom, Motoboy e Dashboard Analytics.">
+    
+    <!-- Stylesheets -->
+    <link rel="stylesheet" href="css/theme.css">
+    <link rel="stylesheet" href="css/components.css">
+    
+    <!-- Lucide Icons for premium vector icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    
+    <style>
+        .hub-container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 40px 20px 80px 20px;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 60px;
+            animation: fadeIn 0.8s ease;
+        }
+
+        .header h1 {
+            font-size: 3rem;
+            margin-bottom: 15px;
+            font-weight: 800;
+        }
+
+        .header p {
+            color: var(--text-secondary);
+            font-size: 1.2rem;
+            max-width: 600px;
+            margin: 0 auto;
+        }
+
+        .apps-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+            gap: 25px;
+            margin-bottom: 60px;
+        }
+
+        .app-card {
+            padding: 30px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            height: 320px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .app-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 4px;
+            height: 100%;
+            background: var(--primary);
+            opacity: 0.7;
+        }
+
+        .app-card.owner-card::before { background: var(--secondary); }
+        .app-card.client-card::before { background: var(--success); }
+        .app-card.driver-card::before { background: var(--info); }
+        .app-card.kitchen-card::before { background: var(--warning); }
+        
+        .app-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 15px;
+        }
+
+        .app-icon {
+            width: 48px;
+            height: 48px;
+            border-radius: var(--radius-sm);
+            background: rgba(249, 115, 22, 0.1);
+            color: var(--primary);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: var(--transition-normal);
+        }
+
+        .app-card.owner-card .app-icon {
+            background: rgba(99, 102, 241, 0.1);
+            color: var(--secondary);
+        }
+
+        .app-card:hover .app-icon {
+            transform: scale(1.1) rotate(5deg);
+        }
+
+        .app-title {
+            font-size: 1.4rem;
+            margin-bottom: 10px;
+            color: var(--text-primary);
+        }
+
+        .app-description {
+            color: var(--text-secondary);
+            font-size: 0.95rem;
+            line-height: 1.6;
+            margin-bottom: 20px;
+            flex-grow: 1;
+        }
+
+        .app-badge {
+            background: rgba(255, 255, 255, 0.05);
+            padding: 4px 10px;
+            font-size: 0.75rem;
+            border-radius: var(--radius-full);
+            color: var(--text-secondary);
+            border: 1px solid var(--glass-border);
+        }
+
+        /* QR Simulator Console */
+        .simulator-section {
+            padding: 40px;
+            border-radius: var(--radius-lg);
+            margin-top: 40px;
+            background: linear-gradient(135deg, rgba(19, 27, 46, 0.8) 0%, rgba(11, 15, 25, 0.9) 100%);
+        }
+
+        .sim-grid {
+            display: grid;
+            grid-template-columns: 1fr 1.2fr;
+            gap: 40px;
+            align-items: center;
+        }
+
+        @media (max-width: 900px) {
+            .sim-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .qr-placeholder-box {
+            width: 220px;
+            height: 220px;
+            background: rgba(15, 23, 42, 0.8);
+            border: 2px dashed var(--border-color);
+            border-radius: var(--radius-md);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            margin: 0 auto;
+            text-align: center;
+            padding: 20px;
+            color: var(--text-secondary);
+            transition: var(--transition-normal);
+            position: relative;
+        }
+
+        .qr-placeholder-box.active {
+            border-color: var(--success);
+            background: #ffffff;
+            color: #0b0f19;
+        }
+
+        #qr-canvas-mock {
+            width: 100%;
+            height: 100%;
+            display: none;
+        }
+
+        .console-log {
+            background: #050810;
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-md);
+            padding: 15px;
+            font-family: monospace;
+            font-size: 0.85rem;
+            color: #10b981;
+            height: 180px;
+            overflow-y: auto;
+            margin-top: 15px;
+        }
+
+        /* Banner de Faturamento */
+        .revenue-banner {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 25px 35px;
+            margin-bottom: 50px;
+            background: linear-gradient(135deg, rgba(249, 115, 22, 0.15) 0%, rgba(99, 102, 241, 0.15) 100%);
+            border: 1px solid rgba(249, 115, 22, 0.3);
+        }
+
+        .revenue-banner-content h3 {
+            font-size: 1.4rem;
+            margin-bottom: 50px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 5px;
+        }
+
+        .revenue-banner-content p {
+            color: var(--text-secondary);
+            font-size: 0.95rem;
+        }
+
+        .revenue-badge-12 {
+            background: var(--primary);
+            color: white;
+            font-weight: 800;
+            padding: 12px 24px;
+            border-radius: var(--radius-md);
+            font-family: var(--font-heading);
+            font-size: 1.25rem;
+            box-shadow: 0 4px 15px rgba(249, 115, 22, 0.4);
+        }
+
+        @media (max-width: 768px) {
+            .revenue-banner {
+                flex-direction: column;
+                gap: 20px;
+                text-align: center;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="hub-container">
+        
+        <!-- Header -->
+        <header class="header">
+            <h1><span class="text-gradient">FoodFlow</span> Suite</h1>
+            <p>Um ecossistema completo e inteligente em tempo real para controle absoluto e automação do seu estabelecimento de alimentação.</p>
+        </header>
+
+        <!-- Banner de Monetização de 12% -->
+        <div class="revenue-banner glass-card">
+            <div class="revenue-banner-content">
+                <h3><i data-lucide="percent"></i> Modelo de Licença FoodFlow</h3>
+                <p>Taxa de serviço simples de 12% sobre o faturamento bruto consolidado, cobrada mensalmente via boleto. Inadimplência suspende a operação após 5 dias úteis.</p>
+            </div>
+            <div class="revenue-badge-12">12% FIXO</div>
+        </div>
+
+        <!-- Grid de Aplicativos -->
+        <section class="apps-grid">
+            
+            <!-- 1. App do Cliente -->
+            <div class="app-card client-card glass-card">
+                <div class="app-header">
+                    <div class="app-icon"><i data-lucide="smartphone"></i></div>
+                    <span class="app-badge">PWA / Android</span>
+                </div>
+                <div>
+                    <h3 class="app-title">1. Área do Cliente</h3>
+                    <p class="app-description">Cardápio digital premium, pagamento simulado (Pix/Cartão) e Assistente por IA (Gemini) integrado no chat do carrinho.</p>
+                </div>
+                <a href="client.html" target="_blank" class="btn btn-primary btn-sm">Abrir App Cliente <i data-lucide="external-link"></i></a>
+            </div>
+
+            <!-- 2. App do Garçom -->
+            <div class="app-card glass-card">
+                <div class="app-header">
+                    <div class="app-icon" style="background: rgba(99, 102, 241, 0.1); color: var(--secondary);"><i data-lucide="users"></i></div>
+                    <span class="app-badge">PWA / Celular</span>
+                </div>
+                <div>
+                    <h3 class="app-title">2. App do Garçom</h3>
+                    <p class="app-description">Mapa interativo de mesas em tempo real, lançamento ágil de comandas e ativação simplificada via código QR.</p>
+                </div>
+                <a href="waiter.html" target="_blank" class="btn btn-secondary btn-sm">Abrir App Garçom <i data-lucide="external-link"></i></a>
+            </div>
+
+            <!-- 3. App do Caixa -->
+            <div class="app-card glass-card">
+                <div class="app-header">
+                    <div class="app-icon" style="background: rgba(16, 185, 129, 0.1); color: var(--success);"><i data-lucide="monitor"></i></div>
+                    <span class="app-badge">Windows / PC</span>
+                </div>
+                <div>
+                    <h3 class="app-title">3. Caixa e Operações</h3>
+                    <p class="app-description">Fila geral de pedidos, fechamento rápido de comandas de mesa, lançamento de balcão e gestão financeira do dia.</p>
+                </div>
+                <a href="cashier.html" target="_blank" class="btn btn-outline btn-sm">Abrir App Caixa <i data-lucide="external-link"></i></a>
+            </div>
+
+            <!-- 4. App da Cozinha -->
+            <div class="app-card kitchen-card glass-card">
+                <div class="app-header">
+                    <div class="app-icon" style="background: rgba(245, 158, 11, 0.1); color: var(--warning);"><i data-lucide="chef-hat"></i></div>
+                    <span class="app-badge">Windows / Tablet</span>
+                </div>
+                <div>
+                    <h3 class="app-title">4. Painel da Cozinha</h3>
+                    <p class="app-description">Modo Kanban em tempo real para produção em ordem de entrada. Emissão de etiqueta térmica Bluetooth ESC/POS.</p>
+                </div>
+                <a href="kitchen.html" target="_blank" class="btn btn-glass btn-sm">Abrir Painel Cozinha <i data-lucide="external-link"></i></a>
+            </div>
+
+            <!-- 5. App do Motoboy -->
+            <div class="app-card driver-card glass-card">
+                <div class="app-header">
+                    <div class="app-icon" style="background: rgba(14, 165, 233, 0.1); color: var(--info);"><i data-lucide="bike"></i></div>
+                    <span class="app-badge">PWA / Celular</span>
+                </div>
+                <div>
+                    <h3 class="app-title">5. App do Motoboy</h3>
+                    <p class="app-description">Fila justa de motoristas, despacho inteligente de pedidos vizinhos e roteamento sequencial ótimo via OpenStreetMap/OSRM.</p>
+                </div>
+                <a href="driver.html" target="_blank" class="btn btn-outline btn-sm">Abrir App Motoboy <i data-lucide="external-link"></i></a>
+            </div>
+
+            <!-- 6. Painel do Dono -->
+            <div class="app-card owner-card glass-card">
+                <div class="app-header">
+                    <div class="app-icon"><i data-lucide="line-chart"></i></div>
+                    <span class="app-badge">Windows / Celular</span>
+                </div>
+                <div>
+                    <h3 class="app-title">6. Painel do Proprietário</h3>
+                    <p class="app-description">Gráficos de vendas, impostos estimados, auditoria da taxa de 12%, produtividade de staff e IA de fluxo (Freelancers).</p>
+                </div>
+                <a href="owner.html" target="_blank" class="btn btn-secondary btn-sm" style="background: linear-gradient(135deg, var(--secondary) 0%, var(--secondary-hover) 100%);">Abrir Painel Dono <i data-lucide="external-link"></i></a>
+            </div>
+
+        </section>
+
+        <!-- Seção de Downloads / Versões Instaláveis -->
+        <section class="simulator-section glass-card" style="margin-top: 40px; background: linear-gradient(135deg, rgba(99, 102, 241, 0.08) 0%, rgba(24, 30, 50, 0.8) 100%); border-color: rgba(99, 102, 241, 0.25);">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:20px; margin-bottom: 25px;">
+                <div>
+                    <h2><i data-lucide="download" style="color: var(--secondary); vertical-align: middle; margin-right: 10px;"></i> Versões Compiladas Nativas (Downloads)</h2>
+                    <p style="color: var(--text-secondary); font-size: 0.9rem; margin-top: 5px;">Baixe os executáveis e instaladores independentes gerados diretamente a partir deste código-fonte.</p>
+                </div>
+                <span class="badge badge-preparing">Builds Integradas</span>
+            </div>
+
+            <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap:20px;">
+                <!-- Windows Download -->
+                <div class="glass-card" style="padding:20px; border-radius:var(--radius-md); text-align:center; background:rgba(0,0,0,0.2);">
+                    <i data-lucide="monitor" style="width:36px; height:36px; color:var(--text-primary); margin-bottom:12px;"></i>
+                    <h4 style="font-size:1rem; margin-bottom:5px;">Windows Desktop</h4>
+                    <p style="font-size:0.75rem; color:var(--text-secondary); margin-bottom:15px;">Instalador oficial standalone .EXE para Computadores de Caixa e Admin.</p>
+                    <a href="dist/FoodFlow_1.0.0_x64.exe" download class="btn btn-secondary btn-sm" style="width:100%;">Baixar para Windows (.exe) <i data-lucide="download-cloud"></i></a>
+                </div>
+
+                <!-- Linux Download -->
+                <div class="glass-card" style="padding:20px; border-radius:var(--radius-md); text-align:center; background:rgba(0,0,0,0.2);">
+                    <i data-lucide="terminal" style="width:36px; height:36px; color:var(--text-secondary); margin-bottom:12px;"></i>
+                    <h4 style="font-size:1rem; margin-bottom:5px;">Linux standalone</h4>
+                    <p style="font-size:0.75rem; color:var(--text-secondary); margin-bottom:15px;">AppImage portátil e independente compatível com todas as distribuições Linux.</p>
+                    <a href="dist/FoodFlow-1.0.0.AppImage" download class="btn btn-glass btn-sm" style="width:100%; border-color:var(--border-color);">Baixar para Linux (.AppImage) <i data-lucide="download-cloud"></i></a>
+                </div>
+
+                <!-- Android Download -->
+                <div class="glass-card" style="padding:20px; border-radius:var(--radius-md); text-align:center; background:rgba(0,0,0,0.2);">
+                    <i data-lucide="smartphone" style="width:36px; height:36px; color:var(--success); margin-bottom:12px;"></i>
+                    <h4 style="font-size:1rem; margin-bottom:5px;">Android Mobile</h4>
+                    <p style="font-size:0.75rem; color:var(--text-secondary); margin-bottom:15px;">Arquivo APK nativo para instalação nos celulares de garçons, motoboys e clientes.</p>
+                    <a href="dist/foodflow-app-release.apk" download class="btn btn-primary btn-sm" style="width:100%; background:linear-gradient(135deg, var(--success) 0%, var(--success-glow) 100%); box-shadow: 0 4px 15px -3px var(--success-glow);">Baixar para Android (.apk) <i data-lucide="download-cloud"></i></a>
+                </div>
+            </div>
+            
+            <p style="font-size:0.7rem; color:var(--text-muted); text-align:center; margin-top:20px; font-style:italic;">
+                *Nota: Estas compilações nativas utilizam os empacotadores Electron e CapacitorJS configurados no package.json do código-fonte. Consulte o README.md na pasta do projeto para saber como compilar novas atualizações.
+            </p>
+        </section>
+
+        <!-- Simulador de Provisionamento por QR Code -->
+        <section class="simulator-section glass-card">
+            <h2><i data-lucide="qr-code" style="color: var(--primary); vertical-align: middle; margin-right: 10px;"></i> Simulador de Provisionamento de Aparelhos</h2>
+            <p style="color: var(--text-secondary); margin-bottom: 30px; font-size: 0.95rem;">
+                No sistema FoodFlow, novos celulares de funcionários (Cozinha, Garçons, Motoboys) são ativados lendo um QR Code temporário gerado no Painel do Dono. 
+                Use o painel abaixo para simular esse fluxo e gerar credenciais de teste para novos aparelhos!
+            </p>
+
+            <div class="sim-grid">
+                <div>
+                    <div class="form-group">
+                        <label class="form-label" for="sim-role">1. Selecione a função que quer provisionar:</label>
+                        <select class="form-input" id="sim-role" style="background: var(--bg-surface-elevated)">
+                            <option value="waiter">Garçom (Móvel)</option>
+                            <option value="kitchen">Cozinha (Monitor/Tablet)</option>
+                            <option value="driver">Motoboy (Móvel)</option>
+                            <option value="cashier">Caixa (PDV/Windows)</option>
+                        </select>
+                    </div>
+                    <button class="btn btn-primary" id="btn-generate-qr" style="width: 100%">Gerar QR Code de Ativação <i data-lucide="zap"></i></button>
+                    
+                    <div class="form-group" style="margin-top: 20px;">
+                        <label class="form-label">Token Criptografado (Payload do QR Code):</label>
+                        <input type="text" class="form-input" id="sim-token-text" readonly placeholder="Aguardando geração..." style="font-family: monospace; font-size: 0.8rem;">
+                    </div>
+                </div>
+
+                <div style="text-align: center;">
+                    <div class="qr-placeholder-box" id="qr-box">
+                        <i data-lucide="qr-code" style="width: 60px; height: 60px; margin-bottom: 10px; opacity: 0.5;"></i>
+                        <span>O QR Code gerado pelo app do gestor aparecerá aqui</span>
+                        <div id="qr-canvas-mock">
+                            <!-- SVG QR Code Mock -->
+                        </div>
+                    </div>
+                    <div style="margin-top: 15px;" id="scan-instructions" style="display:none;">
+                        <p style="font-size: 0.85rem; color: var(--success); font-weight: 600;">⚡ QR Code Ativo! Expira em 10 minutos.</p>
+                        <p style="font-size: 0.8rem; color: var(--text-secondary); margin-top: 5px;">
+                            Copie o token acima ou simule abrindo a tela de cadastro correspondente de forma ativada.
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="console-log" id="console-output">
+                &gt; Console de Provisionamento do Hub FoodFlow inicializado.<br>
+                &gt; Todos os módulos comunicam-se via BroadcastChannel em tempo real no navegador.<br>
+                &gt; Abra múltiplas telas para ver a sincronização automática!
+            </div>
+        </section>
+
+    </div>
+
+    <!-- Scripts -->
+    <script src="js/database.js"></script>
+    <script src="js/auth.js"></script>
+    <script>
+        // Init Lucide
+        lucide.createIcons();
+
+        const btnGenerate = document.getElementById('btn-generate-qr');
+        const selectRole = document.getElementById('sim-role');
+        const tokenInput = document.getElementById('sim-token-text');
+        const qrBox = document.getElementById('qr-box');
+        const consoleOutput = document.getElementById('console-output');
+
+        function logConsole(message, type = 'info') {
+            const time = new Date().toLocaleTimeString();
+            let color = '#10b981';
+            if (type === 'success') color = '#10b981';
+            if (type === 'warning') color = '#f59e0b';
+            if (type === 'error') color = '#ef4444';
+            
+            consoleOutput.innerHTML += `<br><span style="color: ${color}">&gt; [${time}] ${message}</span>`;
+            consoleOutput.scrollTop = consoleOutput.scrollHeight;
+        }
+
+        btnGenerate.addEventListener('click', () => {
+            const role = selectRole.value;
+            logConsole(`Gerando solicitação de ativação para a função: ${role.toUpperCase()}...`);
+            
+            // Generate signed token via Auth
+            const qrPayload = window.Auth.generateProvisioningToken(role);
+            tokenInput.value = qrPayload;
+            
+            logConsole(`Token temporário gerado e assinado com sucesso!`, 'success');
+            logConsole(`Inserindo payload do token no banco local de provisionamento de uso único.`, 'info');
+
+            // Draw a high-fidelity mock QR inside the box
+            qrBox.innerHTML = `
+                <div style="background: white; padding: 12px; border-radius: var(--radius-sm); width: 170px; height: 170px; display: flex; align-items: center; justify-content: center; margin: 0 auto; box-shadow: var(--shadow-md);">
+                    <svg viewBox="0 0 100 100" style="width:100%; height:100%">
+                        <!-- Simulated QR Code Grid -->
+                        <path d="M5,5 h25 v25 h-25 z M12,12 h11 v11 h-11 z" fill="#0b0f19" />
+                        <path d="M70,5 h25 v25 h-25 z M77,12 h11 v11 h-11 z" fill="#0b0f19" />
+                        <path d="M5,70 h25 v25 h-25 z M12,77 h11 v11 h-11 z" fill="#0b0f19" />
+                        <!-- Random dots to make it look like a QR -->
+                        <rect x="35" y="5" width="5" height="5" fill="#0b0f19" />
+                        <rect x="45" y="10" width="10" height="5" fill="#0b0f19" />
+                        <rect x="60" y="5" width="5" height="15" fill="#0b0f19" />
+                        <rect x="35" y="20" width="15" height="5" fill="#0b0f19" />
+                        <rect x="55" y="25" width="10" height="5" fill="#0b0f19" />
+                        <rect x="40" y="35" width="5" height="15" fill="#0b0f19" />
+                        <rect x="50" y="45" width="15" height="5" fill="#0b0f19" />
+                        <rect x="70" y="35" width="20" height="5" fill="#0b0f19" />
+                        <rect x="80" y="45" width="5" height="15" fill="#0b0f19" />
+                        <rect x="35" y="60" width="20" height="5" fill="#0b0f19" />
+                        <rect x="45" y="70" width="5" height="20" fill="#0b0f19" />
+                        <rect x="55" y="80" width="15" height="5" fill="#0b0f19" />
+                        <rect x="70" y="70" width="5" height="5" fill="#0b0f19" />
+                        <rect x="85" y="80" width="10" height="10" fill="#0b0f19" />
+                        <!-- Center Logo container mockup -->
+                        <circle cx="50" cy="50" r="10" fill="#f97316" />
+                        <path d="M47,50 L53,50 M50,47 L50,53" stroke="white" stroke-width="2" />
+                    </svg>
+                </div>
+                <p style="font-size: 0.75rem; color: var(--success); font-weight: bold; margin-top: 10px;">QR CODE DE ATIVAÇÃO ATIVO</p>
+            `;
+            qrBox.style.background = '#ffffff';
+            qrBox.style.color = '#0b0f19';
+            qrBox.style.borderColor = 'var(--success)';
+            
+            logConsole(`PRONTINHO! Abra o aplicativo correspondente em uma nova aba e utilize este token para ativar o aparelho instantaneamente sem precisar de senha principal.`, 'success');
+        });
+    </script>
+</body>
+</html>

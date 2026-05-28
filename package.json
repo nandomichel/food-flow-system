@@ -1,0 +1,62 @@
+{
+  "name": "foodflow-system",
+  "version": "1.0.0",
+  "description": "Ecossistema completo e inteligente de gestão e aplicativos para restaurantes com IA integrada",
+  "main": "electron/main.js",
+  "scripts": {
+    "start": "echo \"Abra o index.html diretamente no navegador para testar a versão web realtime!\"",
+    "electron-dev": "electron .",
+    "electron-build": "electron-builder build --windows --linux",
+    "cap-add-android": "cap add android",
+    "cap-sync": "cap sync"
+  },
+  "keywords": [
+    "restaurant",
+    "pdv",
+    "pos",
+    "realtime",
+    "gemini",
+    "ai",
+    "leaflet",
+    "electron",
+    "capacitor"
+  ],
+  "author": "Antigravity",
+  "license": "MIT",
+  "dependencies": {
+    "@capacitor/android": "^5.0.0",
+    "@capacitor/cli": "^5.0.0",
+    "@capacitor/core": "^5.0.0"
+  },
+  "devDependencies": {
+    "electron": "^25.0.0",
+    "electron-builder": "^24.0.0"
+  },
+  "build": {
+    "appId": "com.foodflow.app",
+    "productName": "FoodFlow",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "index.html",
+      "client.html",
+      "kitchen.html",
+      "waiter.html",
+      "driver.html",
+      "cashier.html",
+      "owner.html",
+      "css/**/*",
+      "js/**/*",
+      "electron/**/*"
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "icon.ico"
+    },
+    "linux": {
+      "target": "AppImage",
+      "category": "Utility"
+    }
+  }
+}

@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FoodFlow - App do Motoboy</title>
+    
+    <!-- Stylesheets -->
+    <link rel="stylesheet" href="css/theme.css">
+    <link rel="stylesheet" href="css/components.css">
+    
+    <!-- Leaflet.js for interactive mapping (Free/Open Source alternative to Maps API) -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    
+    <style>
+        body {
+            max-width: 480px;
+            margin: 0 auto;
+            border-left: 1px solid var(--border-color);
+            border-right: 1px solid var(--border-color);
+            background: #05070d; /* Pitch dark background */
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            padding-bottom: 20px;
+        }
+
+        .driver-header {
+            padding: 20px;
+            background: #0c0f1d;
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .driver-profile {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .driver-avatar {
+            width: 38px;
+            height: 38px;
+            border-radius: 50%;
+            background: rgba(14, 165, 233, 0.15);
+            color: var(--info);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+        }
+
+        /* Map Container */
+        .map-section {
+            height: 250px;
+            width: 100%;
+            position: relative;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        #map {
+            height: 100%;
+            width: 100%;
+            z-index: 10;
+        }
+
+        .route-overlay-badge {
+            position: absolute;
+            top: 15px;
+            right: 15px;
+            z-index: 100;
+            background: var(--bg-surface);
+            border: 1px solid var(--border-color);
+            color: var(--text-primary);
+            padding: 6px 12px;
+            border-radius: var(--radius-sm);
+            font-size: 0.75rem;
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        /* Deliveries List */
+        .deliveries-section {
+            padding: 20px;
+            flex-grow: 1;
+        }
+
+        .section-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+
+        .driver-queue-status {
+            background: rgba(16, 185, 129, 0.1);
+            color: var(--success);
+            font-size: 0.75rem;
+            font-weight: 800;
+            padding: 4px 10px;
+            border-radius: var(--radius-full);
+            border: 1px solid rgba(16, 185, 129, 0.2);
+        }
+
+        .delivery-card {
+            padding: 20px;
+            border-radius: var(--radius-md);
+            margin-bottom: 15px;
+        }
+
+        .address-row {
+            display: flex;
+            gap: 12px;
+            align-items: flex-start;
+            margin-bottom: 15px;
+        }
+
+        .address-pin {
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            background: rgba(249, 115, 22, 0.1);
+            color: var(--primary);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            margin-top: 3px;
+        }
+
+        .address-text h4 {
+            font-size: 0.95rem;
+            font-weight: 700;
+        }
+
+        .address-text p {
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+            margin-top: 2px;
+        }
+
+        .route-stop-badge {
+            background: var(--info);
+            color: white;
+            font-size: 0.7rem;
+            font-weight: 800;
+            padding: 2px 6px;
+            border-radius: 4px;
+            margin-bottom: 5px;
+            display: inline-block;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Header -->
+    <header class="driver-header">
+        <div class="driver-profile">
+            <div class="driver-avatar">EL</div>
+            <div>
+                <h4 style="font-size:0.95rem;">Eduardo Lima</h4>
+                <span style="font-size:0.75rem; color:var(--text-secondary);">Motoboy Interno</span>
+            </div>
+        </div>
+        <div class="driver-queue-status">
+            <i data-lucide="award" style="width:12px; height:12px; display:inline-block; vertical-align:middle;"></i> Fila: 1º Da Vez
+        </div>
+    </header>
+
+    <!-- Map Section (Free Leaflet) -->
+    <section class="map-section">
+        <div id="map"></div>
+        <div class="route-overlay-badge glass-card" id="eta-badge">
+            <i data-lucide="navigation-2" style="width:12px; height:12px; color:var(--info)"></i>
+            <span>Nenhuma Rota Ativa</span>
+        </div>
+    </section>
+
+    <!-- Active Deliveries list -->
+    <main class="deliveries-section">
+        
+        <div class="section-header">
+            <h3 style="font-size:1.1rem; font-family:var(--font-heading);">Rotas Inteligentes (Despachadas por IA)</h3>
+            <span style="font-size:0.75rem; color:var(--text-muted);" id="delivery-count-text">0 Entregas</span>
+        </div>
+
+        <div id="deliveries-list-container">
+            <!-- Dynamic deliveries cards -->
+        </div>
+
+        <!-- AI Dispatch Simulator Button -->
+        <div id="ai-dispatch-promo" style="display:none; text-align:center; padding: 30px 15px; border:1px dashed var(--border-color); border-radius:var(--radius-md); background:rgba(255,255,255,0.01)">
+            <i data-lucide="cpu" style="width:40px; height:40px; color:var(--info); margin-bottom:10px;"></i>
+            <h4 style="font-size:0.95rem; margin-bottom:5px;">Aguardando Pedidos para Consolidação</h4>
+            <p style="font-size:0.75rem; color:var(--text-secondary); max-width:300px; margin: 0 auto 15px auto;">
+                A IA do FoodFlow está monitorando a cozinha para agrupar entregas vizinhas em uma única viagem justa para você!
+            </p>
+            <button class="btn btn-glass btn-sm" onclick="forceAIDispatchSim()">Forçar Despacho IA <i data-lucide="zap"></i></button>
+        </div>
+
+    </main>
+
+    <!-- Scripts -->
+    <script src="js/database.js"></script>
+    <script src="js/auth.js"></script>
+    <script src="js/ai-engine.js"></script>
+    <script>
+        // Init Lucide
+        lucide.createIcons();
+
+        // Leaflet Interactive Map Initialization
+        // Centered around Avenida Paulista, São Paulo (Mock Restaurant location)
+        const restCoords = [-23.5615, -46.6620];
+        const map = L.map('map', {
+            zoomControl: false,
+            attributionControl: false
+        }).setView(restCoords, 14);
+
+        // Load premium dark tiles from CartoDB (perfect dark theme, completely free)
+        L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+            maxZoom: 20
+        }).addTo(map);
+
+        // Custom Markers
+        const restIcon = L.divIcon({
+            html: '<div style="background:var(--danger); width:12px; height:12px; border-radius:50%; border:2px solid white; box-shadow:0 0 10px var(--danger);"></div>',
+            className: 'custom-div-icon'
+        });
+
+        const customerIcon = L.divIcon({
+            html: '<div style="background:var(--primary); width:12px; height:12px; border-radius:50%; border:2px solid white; box-shadow:0 0 10px var(--primary);"></div>',
+            className: 'custom-div-icon'
+        });
+
+        // Add Restaurant Marker
+        L.marker(restCoords, {icon: restIcon}).addTo(map).bindPopup('<b>Burger Lounge & Grill</b>').openPopup();
+
+        // Local state
+        let deliveries = [];
+        let mapMarkers = [];
+        let routingLines = [];
+
+        function fetchDeliveries() {
+            deliveries = window.DB.getDeliveries().filter(d => d.status !== 'delivered');
+            
+            // Assign dummy coordinates to mock addresses if not present for routing demo
+            deliveries.forEach((del, idx) => {
+                if (!del.coords) {
+                    // Small random offsets from restaurant to place nearby markers on map
+                    const offsetLat = (idx === 0 ? 0.007 : -0.005) + (Math.random() - 0.5) * 0.002;
+                    const offsetLng = (idx === 0 ? -0.008 : 0.006) + (Math.random() - 0.5) * 0.002;
+                    del.coords = [restCoords[0] + offsetLat, restCoords[1] + offsetLng];
+                }
+            });
+
+            renderDeliveries();
+            renderMapRoutes();
+        }
+
+        // Realtime updates
+        window.DB.subscribe('deliveries_changed', () => {
+            fetchDeliveries();
+        });
+
+        function renderDeliveries() {
+            const container = document.getElementById('deliveries-list-container');
+            const countText = document.getElementById('delivery-count-text');
+            const promo = document.getElementById('ai-dispatch-promo');
+
+            // Count deliveries assigned to this driver s4 (Eduardo Lima) or unassigned queued ones
+            const myDeliveries = deliveries.filter(d => d.driver_id === 's4' || d.driver_id === null);
+            countText.textContent = `${myDeliveries.length} Entregas`;
+
+            if (myDeliveries.length === 0) {
+                container.innerHTML = '';
+                promo.style.display = 'block';
+                document.getElementById('eta-badge').innerHTML = `<i data-lucide="navigation-2" style="width:12px; height:12px; color:var(--text-muted)"></i> <span>Nenhuma Rota Ativa</span>`;
+            } else {
+                promo.style.display = 'none';
+                container.innerHTML = '';
+                
+                // Group deliveries by assigned or queued
+                myDeliveries.forEach((del, idx) => {
+                    const card = document.createElement('div');
+                    card.className = 'delivery-card glass-card animate-fade-in';
+                    
+                    let actionButton = '';
+                    let statusLabel = '';
+                    
+                    if (del.driver_id === null) {
+                        statusLabel = '<span class="badge badge-pending">Na Fila IA</span>';
+                        actionButton = `<button class="btn btn-secondary btn-sm" style="width:100%" onclick="acceptDelivery('${del.id}')">Aceitar Corrida <i data-lucide="check"></i></button>`;
+                    } else if (del.status === 'assigned') {
+                        statusLabel = '<span class="badge badge-preparing">Retirar Pacote</span>';
+                        actionButton = `<button class="btn btn-primary btn-sm" style="width:100%" onclick="pickupDelivery('${del.id}')">Dar Saída (Retirado) <i data-lucide="bike"></i></button>`;
+                    } else if (del.status === 'picked_up') {
+                        statusLabel = '<span class="badge badge-ready">Em Rota</span>';
+                        actionButton = `<button class="btn btn-success btn-sm" style="width:100%" onclick="completeDelivery('${del.id}')">Marcar Como Entregue <i data-lucide="check-circle"></i></button>`;
+                    }
+
+                    const streetName = del.address?.street || 'Rua Cliente';
+                    const number = del.address?.number || 'S/N';
+                    const neighborhood = del.address?.neighborhood || 'Bairro';
+
+                    card.innerHTML = `
+                        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+                            <span class="route-stop-badge">PARADA ${idx + 1}</span>
+                            ${statusLabel}
+                        </div>
+                        <div class="address-row">
+                            <div class="address-pin"><i data-lucide="map-pin" style="width:16px; height:16px;"></i></div>
+                            <div class="address-text">
+                                <h4>${streetName}, ${number}</h4>
+                                <p>${neighborhood} • São Paulo, SP</p>
+                            </div>
+                        </div>
+                        <div style="font-size:0.75rem; color:var(--text-secondary); margin-bottom:15px;">
+                            Pedido Ref: <strong>${del.order_id}</strong> • IA agrupou rota por proximidade geográfica.
+                        </div>
+                        ${actionButton}
+                    `;
+                    container.appendChild(card);
+                });
+            }
+            lucide.createIcons();
+        }
+
+        // Draw Interactive Maps Polylines and Markers
+        function renderMapRoutes() {
+            // Remove previous markers and routing lines
+            mapMarkers.forEach(marker => map.removeLayer(marker));
+            routingLines.forEach(line => map.removeLayer(line));
+            mapMarkers = [];
+            routingLines = [];
+
+            const myActiveDeliveries = deliveries.filter(d => d.driver_id === 's4');
+            
+            if (myActiveDeliveries.length === 0) return;
+
+            // Plot markers
+            myActiveDeliveries.forEach((del, idx) => {
+                const marker = L.marker(del.coords, {icon: customerIcon})
+                    .addTo(map)
+                    .bindPopup(`<b>Parada ${idx+1}</b><br>${del.address.street}, ${del.address.number}`);
+                mapMarkers.push(marker);
+            });
+
+            // Draw clean simulated routing polylines connecting restaurant to deliveries in sequence
+            const routePoints = [restCoords, ...myActiveDeliveries.map(d => d.coords)];
+            
+            // Draw visual blue route polyline
+            const polyline = L.polyline(routePoints, {
+                color: 'var(--info)',
+                weight: 4,
+                opacity: 0.8,
+                dashArray: '5, 10' // animated dash representation
+            }).addTo(map);
+            
+            routingLines.push(polyline);
+
+            // Fit map boundary to include all stops
+            const bounds = L.latLngBounds(routePoints);
+            map.fitBounds(bounds, {padding: [30, 30]});
+
+            // Update ETA Badge
+            const totalMinutes = myActiveDeliveries.length * 10 + 5;
+            document.getElementById('eta-badge').innerHTML = `
+                <i data-lucide="navigation-2" style="width:12px; height:12px; color:var(--info)"></i>
+                <span>Rota Otimizada IA: ${totalMinutes} min totais</span>
+            `;
+            lucide.createIcons();
+        }
+
+        // Driver Actions
+        function acceptDelivery(deliveryId) {
+            const deliveriesDb = window.DB.getDeliveries();
+            const delivery = deliveriesDb.find(d => d.id === deliveryId);
+            if (delivery) {
+                delivery.driver_id = 's4'; // Assign to Eduardo Lima
+                delivery.status = 'assigned';
+                window.DB.updateDelivery(delivery);
+                
+                // Sync main order status too
+                window.DB.updateOrderStatus(delivery.order_id, 'preparing'); // preparing delivery dispatch
+                
+                alert("Corrida aceita com sucesso! Pegue o pacote térmico na cozinha.");
+            }
+        }
+
+        function pickupDelivery(deliveryId) {
+            const deliveriesDb = window.DB.getDeliveries();
+            const delivery = deliveriesDb.find(d => d.id === deliveryId);
+            if (delivery) {
+                delivery.status = 'picked_up';
+                delivery.dispatched_at = new Date().toISOString();
+                window.DB.updateDelivery(delivery);
+                
+                window.DB.updateOrderStatus(delivery.order_id, 'delivering');
+                
+                alert("Saída registrada! Siga o mapa interativo com a rota de paradas otimizada.");
+            }
+        }
+
+        function completeDelivery(deliveryId) {
+            const deliveriesDb = window.DB.getDeliveries();
+            const delivery = deliveriesDb.find(d => d.id === deliveryId);
+            if (delivery) {
+                delivery.status = 'delivered';
+                delivery.completed_at = new Date().toISOString();
+                window.DB.updateDelivery(delivery);
+                
+                window.DB.updateOrderStatus(delivery.order_id, 'completed');
+                
+                alert("Entrega concluída com sucesso! Parabéns pela agilidade.");
+                fetchDeliveries();
+            }
+        }
+
+        function forceAIDispatchSim() {
+            // Generates two random orders waiting in queue to simulate IA grouping
+            const newOrders = [
+                {
+                    id: 'ord-M11',
+                    restaurant_id: 'rest-001',
+                    table_id: null,
+                    created_by: 'Cliente (App)',
+                    type: 'delivery',
+                    status: 'preparing',
+                    payment_status: 'paid',
+                    payment_method: 'pix',
+                    subtotal: 56.90,
+                    delivery_fee: 6.00,
+                    total: 62.90,
+                    commission_value: 7.54,
+                    queue_position: 10,
+                    created_at: new Date().toISOString(),
+                    delivery_address: { street: 'Alameda Santos', number: '1800', neighborhood: 'Jardins' },
+                    items: [{ id: 'i1', menu_item_id: 'm1', name: 'Premium Monster Burger', quantity: 1, price: 42.90, notes: '' }]
+                },
+                {
+                    id: 'ord-M12',
+                    restaurant_id: 'rest-001',
+                    table_id: null,
+                    created_by: 'Cliente (App)',
+                    type: 'delivery',
+                    status: 'preparing',
+                    payment_status: 'paid',
+                    payment_method: 'pix',
+                    subtotal: 34.90,
+                    delivery_fee: 6.00,
+                    total: 40.90,
+                    commission_value: 4.90,
+                    queue_position: 11,
+                    created_at: new Date().toISOString(),
+                    delivery_address: { street: 'Alameda Santos', number: '2100', neighborhood: 'Jardins' },
+                    items: [{ id: 'i2', menu_item_id: 'm3', name: 'Chicken Crispy Supreme', quantity: 1, price: 34.90, notes: '' }]
+                }
+            ];
+
+            newOrders.forEach(ord => window.DB.saveOrder(ord));
+            alert("A IA do FoodFlow agrupou 2 pedidos da Alameda Santos no bairro Jardins para o mesmo motoboy devido à proximidade das coordenadas!");
+            fetchDeliveries();
+        }
+
+        // Initial Load
+        fetchDeliveries();
+    </script>
+</body>
+</html>

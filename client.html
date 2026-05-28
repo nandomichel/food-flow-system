@@ -1,0 +1,1152 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FoodFlow - Cardápio & Pedido do Cliente</title>
+    
+    <!-- Stylesheets -->
+    <link rel="stylesheet" href="css/theme.css">
+    <link rel="stylesheet" href="css/components.css">
+    
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    
+    <style>
+        body {
+            max-width: 480px; /* Mobile-first container */
+            margin: 0 auto;
+            border-left: 1px solid var(--border-color);
+            border-right: 1px solid var(--border-color);
+            background: #060913;
+            padding-bottom: 90px; /* space for cart drawer */
+            position: relative;
+        }
+
+        .client-header {
+            padding: 20px;
+            background: linear-gradient(180deg, var(--bg-surface) 0%, transparent 100%);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.03);
+        }
+
+        .store-info h2 {
+            font-size: 1.25rem;
+            font-weight: 700;
+        }
+
+        .store-info p {
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            margin-top: 3px;
+        }
+
+        .client-banner {
+            margin: 15px 20px;
+            padding: 20px;
+            background: linear-gradient(135deg, rgba(249, 115, 22, 0.2) 0%, rgba(99, 102, 241, 0.05) 100%);
+            border: 1px dashed rgba(249, 115, 22, 0.3);
+            border-radius: var(--radius-md);
+            text-align: center;
+        }
+
+        .client-banner h4 {
+            color: var(--primary);
+            font-size: 1rem;
+            margin-bottom: 4px;
+        }
+
+        .client-banner p {
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+        }
+
+        /* Categories horizontal scroll */
+        .cat-scroll {
+            display: flex;
+            gap: 12px;
+            overflow-x: auto;
+            padding: 10px 20px;
+            scrollbar-width: none; /* hide scrollbar firefox */
+        }
+        .cat-scroll::-webkit-scrollbar { display: none; }
+
+        .cat-chip {
+            padding: 8px 16px;
+            border-radius: var(--radius-full);
+            background: var(--bg-surface);
+            border: 1px solid var(--border-color);
+            color: var(--text-secondary);
+            font-weight: 600;
+            font-size: 0.85rem;
+            white-space: nowrap;
+            cursor: pointer;
+            transition: var(--transition-fast);
+        }
+
+        .cat-chip.active {
+            background: var(--primary);
+            border-color: var(--primary);
+            color: #ffffff;
+            box-shadow: 0 4px 10px rgba(249, 115, 22, 0.2);
+        }
+
+        /* Menu Section */
+        .menu-section {
+            padding: 20px;
+        }
+
+        .menu-title {
+            font-size: 1.1rem;
+            margin-bottom: 15px;
+            color: var(--text-primary);
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        .product-list {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        .product-card {
+            display: flex;
+            gap: 15px;
+            padding: 15px;
+            align-items: center;
+        }
+
+        .product-img {
+            width: 85px;
+            height: 85px;
+            border-radius: var(--radius-sm);
+            object-fit: cover;
+            background: var(--bg-base);
+        }
+
+        .product-details {
+            flex-grow: 1;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            height: 100%;
+        }
+
+        .product-name {
+            font-size: 1rem;
+            font-weight: 600;
+            color: var(--text-primary);
+            margin-bottom: 3px;
+        }
+
+        .product-desc {
+            font-size: 0.78rem;
+            color: var(--text-secondary);
+            line-height: 1.4;
+            margin-bottom: 8px;
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+
+        .product-footer {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .product-price {
+            font-family: var(--font-heading);
+            font-weight: 700;
+            color: var(--primary);
+            font-size: 1.05rem;
+        }
+
+        .btn-add-item {
+            width: 32px;
+            height: 32px;
+            border-radius: var(--radius-sm);
+            background: var(--bg-surface-elevated);
+            border: 1px solid var(--border-color);
+            color: var(--text-primary);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: var(--transition-fast);
+        }
+
+        .btn-add-item:hover {
+            background: var(--primary);
+            border-color: var(--primary);
+            color: white;
+        }
+
+        /* Floating Cart Drawer */
+        .cart-drawer {
+            position: fixed;
+            bottom: 0;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 100%;
+            max-width: 480px;
+            background: var(--glass-bg);
+            backdrop-filter: var(--glass-backdrop);
+            -webkit-backdrop-filter: var(--glass-backdrop);
+            border-top: 1px solid var(--glass-border);
+            border-top-left-radius: var(--radius-lg);
+            border-top-right-radius: var(--radius-lg);
+            box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.5);
+            z-index: 90;
+            transition: var(--transition-normal);
+        }
+
+        .cart-drawer-header {
+            padding: 18px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            cursor: pointer;
+        }
+
+        .cart-drawer-summary {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .cart-icon-badge {
+            position: relative;
+            background: rgba(249, 115, 22, 0.1);
+            color: var(--primary);
+            width: 42px;
+            height: 42px;
+            border-radius: var(--radius-sm);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .cart-count {
+            position: absolute;
+            top: -5px;
+            right: -5px;
+            background: var(--danger);
+            color: white;
+            font-size: 0.7rem;
+            font-weight: 800;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .cart-price-info {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .cart-price-info span {
+            font-size: 0.75rem;
+            color: var(--text-secondary);
+        }
+
+        .cart-price-info strong {
+            font-size: 1.1rem;
+            font-family: var(--font-heading);
+            color: var(--text-primary);
+        }
+
+        /* Cart Content Expanded */
+        .cart-drawer-content {
+            max-height: 0;
+            overflow: hidden;
+            transition: var(--transition-normal);
+            padding: 0 20px;
+        }
+
+        .cart-drawer.expanded .cart-drawer-content {
+            max-height: 400px;
+            overflow-y: auto;
+            padding-bottom: 20px;
+            border-top: 1px solid var(--border-color);
+            padding-top: 15px;
+        }
+
+        .cart-item-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px 0;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.03);
+        }
+
+        .cart-item-info {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+            max-width: 70%;
+        }
+
+        .cart-item-name {
+            font-size: 0.95rem;
+            font-weight: 600;
+        }
+
+        .cart-item-notes {
+            font-size: 0.75rem;
+            color: var(--primary);
+            font-style: italic;
+        }
+
+        .cart-item-qty-control {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .qty-btn {
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            background: var(--bg-surface-elevated);
+            border: 1px solid var(--border-color);
+            color: var(--text-primary);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            font-size: 0.8rem;
+        }
+
+        .qty-val {
+            font-size: 0.9rem;
+            font-weight: bold;
+            min-width: 15px;
+            text-align: center;
+        }
+
+        /* Floating AI Chat Assistant (Gemini) */
+        .ai-assistant-btn {
+            position: fixed;
+            bottom: 95px;
+            right: 20px;
+            width: 56px;
+            height: 56px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, var(--primary) 0%, var(--primary-hover) 100%);
+            box-shadow: 0 4px 20px var(--primary-glow);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            cursor: pointer;
+            z-index: 85;
+            transition: var(--transition-normal);
+            animation: pulseGlow 3s infinite;
+        }
+
+        .ai-assistant-btn:hover {
+            transform: scale(1.1);
+        }
+
+        .chat-overlay {
+            position: fixed;
+            top: 0;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 100%;
+            max-width: 480px;
+            height: 100%;
+            background: rgba(5, 8, 16, 0.9);
+            backdrop-filter: blur(10px);
+            z-index: 150;
+            display: flex;
+            flex-direction: column;
+            opacity: 0;
+            pointer-events: none;
+            transition: var(--transition-normal);
+        }
+
+        .chat-overlay.active {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .chat-header {
+            padding: 20px;
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background: var(--bg-surface);
+        }
+
+        .chat-ai-profile {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .chat-ai-avatar {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            background: var(--primary-glow);
+            color: var(--primary);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .chat-ai-name h4 {
+            font-size: 1rem;
+        }
+
+        .chat-ai-name span {
+            font-size: 0.75rem;
+            color: var(--success);
+            display: flex;
+            align-items: center;
+            gap: 3px;
+        }
+
+        .chat-close-btn {
+            background: transparent;
+            border: none;
+            color: var(--text-secondary);
+            font-size: 1.5rem;
+            cursor: pointer;
+        }
+
+        .chat-messages {
+            flex-grow: 1;
+            overflow-y: auto;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        .chat-bubble {
+            max-width: 80%;
+            padding: 12px 16px;
+            border-radius: var(--radius-md);
+            font-size: 0.9rem;
+            line-height: 1.5;
+            word-wrap: break-word;
+        }
+
+        .chat-bubble-ai {
+            background: var(--bg-surface);
+            border: 1px solid var(--border-color);
+            color: var(--text-primary);
+            align-self: flex-start;
+            border-bottom-left-radius: var(--radius-sm);
+        }
+
+        .chat-bubble-user {
+            background: var(--primary);
+            color: white;
+            align-self: flex-end;
+            border-bottom-right-radius: var(--radius-sm);
+        }
+
+        .chat-bubble-system {
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px dashed var(--border-color);
+            color: var(--text-secondary);
+            font-size: 0.78rem;
+            align-self: center;
+            text-align: center;
+            max-width: 90%;
+            border-radius: var(--radius-sm);
+        }
+
+        .chat-typing {
+            display: flex;
+            gap: 4px;
+            align-items: center;
+            padding: 10px 15px;
+            background: var(--bg-surface);
+            border-radius: var(--radius-md);
+            width: fit-content;
+            align-self: flex-start;
+        }
+
+        .typing-dot {
+            width: 6px;
+            height: 6px;
+            background: var(--text-secondary);
+            border-radius: 50%;
+            animation: bounce 1.2s infinite;
+        }
+        .typing-dot:nth-child(2) { animation-delay: 0.2s; }
+        .typing-dot:nth-child(3) { animation-delay: 0.4s; }
+
+        @keyframes bounce {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-4px); }
+        }
+
+        .chat-input-bar {
+            padding: 15px 20px;
+            background: var(--bg-surface);
+            border-top: 1px solid var(--border-color);
+            display: flex;
+            gap: 10px;
+        }
+
+        .chat-input {
+            flex-grow: 1;
+            background: var(--bg-base);
+            border: 1px solid var(--border-color);
+            color: var(--text-primary);
+            padding: 12px 15px;
+            border-radius: var(--radius-md);
+            outline: none;
+            font-size: 0.9rem;
+        }
+
+        .chat-input:focus {
+            border-color: var(--primary);
+        }
+
+        .chat-send-btn {
+            width: 45px;
+            height: 45px;
+            border-radius: var(--radius-md);
+            background: var(--primary);
+            color: white;
+            border: none;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+        }
+
+        .chat-quick-replies {
+            padding: 10px 20px;
+            display: flex;
+            gap: 8px;
+            overflow-x: auto;
+            scrollbar-width: none;
+            background: rgba(19, 27, 46, 0.4);
+        }
+        .chat-quick-replies::-webkit-scrollbar { display: none; }
+
+        .quick-chip {
+            padding: 6px 12px;
+            border-radius: var(--radius-full);
+            background: var(--bg-surface-elevated);
+            border: 1px solid var(--border-color);
+            color: var(--text-secondary);
+            font-size: 0.78rem;
+            white-space: nowrap;
+            cursor: pointer;
+        }
+
+        .quick-chip:hover {
+            color: var(--primary);
+            border-color: var(--primary);
+        }
+
+        /* Pix and Card Payment details */
+        .payment-option-btn {
+            flex: 1;
+            padding: 15px;
+            border-radius: var(--radius-md);
+            border: 1px solid var(--border-color);
+            background: rgba(15, 23, 42, 0.4);
+            color: var(--text-secondary);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 8px;
+            cursor: pointer;
+            transition: var(--transition-fast);
+        }
+
+        .payment-option-btn.active {
+            border-color: var(--primary);
+            background: rgba(249, 115, 22, 0.05);
+            color: var(--primary);
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Header -->
+    <header class="client-header">
+        <div class="store-info">
+            <h2 class="text-gradient">Burger Lounge & Grill</h2>
+            <p><i data-lucide="map-pin" style="width:12px; height:12px;"></i> Av. Paulista, 1000 • São Paulo, SP</p>
+        </div>
+        <div class="btn-glass btn-sm" style="border-radius: var(--radius-full);">Mesa 3</div>
+    </header>
+
+    <!-- AI Promo Banner -->
+    <div class="client-banner">
+        <h4>🤖 Peça por conversa com o Foody!</h4>
+        <p>Clique no robozinho flutuante e diga o que deseja para que nossa IA monte seu pedido instantaneamente.</p>
+    </div>
+
+    <!-- Category Selector -->
+    <div class="cat-scroll">
+        <div class="cat-chip active" onclick="filterCategory('todos')">Todos</div>
+        <div class="cat-chip" onclick="filterCategory('Lanches')">Burgers</div>
+        <div class="cat-chip" onclick="filterCategory('Acompanhamentos')">Porções</div>
+        <div class="cat-chip" onclick="filterCategory('Bebidas')">Bebidas</div>
+        <div class="cat-chip" onclick="filterCategory('Sobremesas')">Sobremesas</div>
+    </div>
+
+    <!-- Menu List -->
+    <section class="menu-section">
+        <h3 class="menu-title" id="cat-title-text">Todos os Itens</h3>
+        <div class="product-list" id="menu-items-list">
+            <!-- Dynamic items injection -->
+        </div>
+    </section>
+
+    <!-- Floating Cart Drawer -->
+    <div class="cart-drawer" id="cart-drawer">
+        <div class="cart-drawer-header" onclick="toggleCartDrawer()">
+            <div class="cart-drawer-summary">
+                <div class="cart-icon-badge">
+                    <i data-lucide="shopping-cart"></i>
+                    <div class="cart-count" id="cart-count-badge">0</div>
+                </div>
+                <div class="cart-price-info">
+                    <span>Meu Pedido</span>
+                    <strong id="cart-total-price">R$ 0,00</strong>
+                </div>
+            </div>
+            <div id="chevron-icon"><i data-lucide="chevron-up"></i></div>
+        </div>
+
+        <div class="cart-drawer-content">
+            <div id="cart-items-container">
+                <!-- Cart items dynamically listed -->
+                <p style="color: var(--text-muted); text-align: center; padding: 20px 0; font-size: 0.9rem;">
+                    Seu carrinho está vazio. Adicione itens para começar!
+                </p>
+            </div>
+            
+            <div id="cart-action-box" style="display: none; margin-top: 20px;">
+                <div class="form-group">
+                    <label class="form-label" for="order-notes">Observações do Pedido:</label>
+                    <input type="text" class="form-input" id="order-notes" placeholder="Ex: Tirar picles, ketchup extra, etc.">
+                </div>
+                <button class="btn btn-primary" style="width:100%" onclick="openCheckout()">Ir para o Pagamento <i data-lucide="credit-card"></i></button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Floating AI Assistant Button -->
+    <div class="ai-assistant-btn" onclick="openAIChat()">
+        <i data-lucide="bot" style="width: 28px; height: 28px;"></i>
+    </div>
+
+    <!-- AI Chat Overlay (Gemini Interface) -->
+    <div class="chat-overlay" id="chat-overlay">
+        <header class="chat-header">
+            <div class="chat-ai-profile">
+                <div class="chat-ai-avatar"><i data-lucide="bot"></i></div>
+                <div class="chat-ai-name">
+                    <h4>Foody AI</h4>
+                    <span><circle cx="6" cy="6" r="3" fill="#10b981" style="display:inline-block; margin-right:4px;"></circle> Atendente de Pedidos</span>
+                </div>
+            </div>
+            <button class="chat-close-btn" onclick="closeAIChat()"><i data-lucide="x"></i></button>
+        </header>
+
+        <div class="chat-messages" id="chat-messages-container">
+            <div class="chat-bubble chat-bubble-ai">
+                Olá! Sou o **Foody**, o atendente inteligente do Burger Lounge & Grill! 🤖🍔<br><br>
+                Pode escrever ou falar seu pedido do seu jeito, incluindo customizações, por exemplo:<br>
+                *"Quero dois Smash Clássicos sem picles e uma Pink Lemonade"*<br><br>
+                Como posso ajudar?
+            </div>
+        </div>
+
+        <div class="chat-quick-replies">
+            <div class="quick-chip" onclick="sendQuickMessage('Quero um Premium Monster Burger sem cebola')">Monster Burger sem cebola 🍔</div>
+            <div class="quick-chip" onclick="sendQuickMessage('Adicione batatas rústicas e uma limonada')">Fritas + Lemonade 🍟🥤</div>
+            <div class="quick-chip" onclick="sendQuickMessage('Quais são as sobremesas?')">Sobremesas 🍧</div>
+            <div class="quick-chip" onclick="sendQuickMessage('Limpar meu carrinho')">Esvaziar Carrinho 🧹</div>
+        </div>
+
+        <div class="chat-input-bar">
+            <input type="text" class="chat-input" id="chat-input-text" placeholder="Fale naturalmente com a IA..." onkeypress="handleChatKey(event)">
+            <button class="chat-send-btn" onclick="sendChatMessage()"><i data-lucide="send"></i></button>
+        </div>
+    </div>
+
+    <!-- Checkout Modal -->
+    <div class="modal-overlay" id="checkout-modal">
+        <div class="modal-container">
+            <div class="modal-header">
+                <h3 class="modal-title">Finalizar Pedido</h3>
+                <button class="modal-close" onclick="closeCheckout()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <h4 style="margin-bottom: 15px;">Resumo Financeiro</h4>
+                <div style="background: rgba(255,255,255,0.02); padding: 15px; border-radius: var(--radius-md); border:1px solid var(--border-color); margin-bottom: 20px;">
+                    <div style="display:flex; justify-content:space-between; font-size:0.9rem; margin-bottom: 8px;">
+                        <span style="color:var(--text-secondary)">Subtotal dos Itens:</span>
+                        <strong id="chk-subtotal">R$ 0,00</strong>
+                    </div>
+                    <div style="display:flex; justify-content:space-between; font-size:0.9rem; margin-bottom: 8px;">
+                        <span style="color:var(--text-secondary)">Taxa de Entrega / Mesa:</span>
+                        <strong>R$ 0,00</strong>
+                    </div>
+                    <hr style="border:0; border-top: 1px solid var(--border-color); margin: 10px 0;">
+                    <div style="display:flex; justify-content:space-between; font-size:1.1rem;">
+                        <span>Total Geral:</span>
+                        <strong style="color:var(--primary)" id="chk-total">R$ 0,00</strong>
+                    </div>
+                </div>
+
+                <h4 style="margin-bottom: 12px;">Meio de Pagamento</h4>
+                <div style="display:flex; gap:12px; margin-bottom: 20px;">
+                    <div class="payment-option-btn active" id="pay-opt-pix" onclick="selectPaymentMethod('pix')">
+                        <i data-lucide="qr-code" style="width:24px; height:24px;"></i>
+                        <span>PIX</span>
+                    </div>
+                    <div class="payment-option-btn" id="pay-opt-card" onclick="selectPaymentMethod('credit_card')">
+                        <i data-lucide="credit-card" style="width:24px; height:24px;"></i>
+                        <span>CARTÃO</span>
+                    </div>
+                </div>
+
+                <!-- Interactive Pix Panel -->
+                <div id="payment-pix-panel" style="text-align: center; background: rgba(16, 185, 129, 0.05); padding: 20px; border-radius: var(--radius-md); border: 1px dashed rgba(16, 185, 129, 0.3);">
+                    <p style="font-size:0.85rem; color:var(--text-secondary); margin-bottom: 15px;">Escaneie o QR Code abaixo ou copie a chave Pix Copia e Cola:</p>
+                    <div style="background: white; padding: 10px; width: 140px; height: 140px; margin: 0 auto 15px auto; border-radius: var(--radius-sm);">
+                        <!-- Simple Pix Mock QR -->
+                        <svg viewBox="0 0 100 100" style="width:100%; height:100%">
+                            <rect width="100" height="100" fill="white" />
+                            <path d="M10,10 h20 v20 h-20 z M80,10 h20 v20 h-20 z M10,80 h20 v20 h-20 z M45,45 h10 v10 h-10 z" fill="#10b981" />
+                            <rect x="35" y="15" width="30" height="5" fill="#0b0f19" />
+                            <rect x="15" y="35" width="5" height="30" fill="#0b0f19" />
+                            <rect x="55" y="55" width="30" height="5" fill="#0b0f19" />
+                            <rect x="75" y="35" width="5" height="30" fill="#0b0f19" />
+                        </svg>
+                    </div>
+                    <button class="btn btn-outline btn-sm" style="width:100%; font-size:0.8rem; font-family:monospace;" onclick="copyPixKey()">
+                        copiar-chave-pix-foodflow-mock-key
+                    </button>
+                    <p style="font-size:0.75rem; color:var(--success); font-weight:600; margin-top: 10px;">⚡ Aguardando confirmação do pagamento pelo banco...</p>
+                </div>
+
+                <!-- Interactive Card Panel -->
+                <div id="payment-card-panel" style="display:none; padding: 20px; background: rgba(99, 102, 241, 0.05); border-radius: var(--radius-md); border: 1px dashed rgba(99, 102, 241, 0.3);">
+                    <!-- Premium Glassmorphic Card Mockup -->
+                    <div style="background: linear-gradient(135deg, var(--secondary) 0%, #312e81 100%); padding: 20px; border-radius: var(--radius-md); box-shadow: var(--shadow-md); color:white; height:130px; margin-bottom: 20px; display:flex; flex-direction:column; justify-content:space-between; text-shadow:0 1px 3px rgba(0,0,0,0.5);">
+                        <div style="display:flex; justify-content:space-between; align-items:center;">
+                            <strong style="font-size:0.9rem; font-family:var(--font-heading);">FOOD CARD</strong>
+                            <i data-lucide="contactless" style="width:20px; height:20px;"></i>
+                        </div>
+                        <div style="font-size:1.1rem; font-family:monospace; letter-spacing:2px; word-spacing:4px;" id="mock-card-num">•••• •••• •••• ••••</div>
+                        <div style="display:flex; justify-content:space-between; font-size:0.75rem; font-family:monospace;">
+                            <div>
+                                <span>TITULAR</span><br>
+                                <strong id="mock-card-holder">ROGÉRIO S.</strong>
+                            </div>
+                            <div style="text-align:right;">
+                                <span>VALIDADE</span><br>
+                                <strong id="mock-card-expiry">12/32</strong>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label class="form-label" style="font-size:0.75rem;">NÚMERO DO CARTÃO:</label>
+                        <input type="text" class="form-input" placeholder="4000 1234 5678 9010" id="inp-card-num" oninput="updateCardMock()">
+                    </div>
+                    <div style="display:flex; gap:12px;">
+                        <div class="form-group" style="flex:1;">
+                            <label class="form-label" style="font-size:0.75rem;">VALIDADE:</label>
+                            <input type="text" class="form-input" placeholder="MM/AA" id="inp-card-expiry" oninput="updateCardMock()">
+                        </div>
+                        <div class="form-group" style="flex:1;">
+                            <label class="form-label" style="font-size:0.75rem;">CVV:</label>
+                            <input type="password" class="form-input" placeholder="123">
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-outline" onclick="closeCheckout()">Cancelar</button>
+                <button class="btn btn-primary" id="btn-submit-order" onclick="submitOrder()">Confirmar e Enviar Pedido <i data-lucide="check-circle"></i></button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Scripts -->
+    <script src="js/database.js"></script>
+    <script src="js/auth.js"></script>
+    <script src="js/ai-engine.js"></script>
+    <script>
+        // Init Lucide
+        lucide.createIcons();
+
+        // Local State
+        let currentCategory = 'todos';
+        let cart = [];
+        let selectedPaymentMethod = 'pix';
+
+        // Load Menu from Simulated Database
+        const menuItems = window.DB.getMenu();
+
+        function renderMenu() {
+            const listContainer = document.getElementById('menu-items-list');
+            listContainer.innerHTML = '';
+
+            const filtered = currentCategory === 'todos' 
+                ? menuItems 
+                : menuItems.filter(item => item.category === currentCategory);
+
+            filtered.forEach(item => {
+                const card = document.createElement('div');
+                card.className = 'product-card glass-card animate-fade-in';
+                card.innerHTML = `
+                    <img src="${item.image_url}" alt="${item.name}" class="product-img">
+                    <div class="product-details">
+                        <div>
+                            <h4 class="product-name">${item.name}</h4>
+                            <p class="product-desc">${item.description}</p>
+                        </div>
+                        <div class="product-footer">
+                            <span class="product-price">R$ ${item.price.toFixed(2).replace('.', ',')}</span>
+                            <button class="btn-add-item" onclick="addItemToCart('${item.id}')">
+                                <i data-lucide="plus" style="width:16px; height:16px;"></i>
+                            </button>
+                        </div>
+                    </div>
+                `;
+                listContainer.appendChild(card);
+            });
+            lucide.createIcons();
+        }
+
+        function filterCategory(catName) {
+            currentCategory = catName;
+            
+            // Toggle active chip
+            const chips = document.querySelectorAll('.cat-chip');
+            chips.forEach(chip => {
+                if (chip.textContent === catName || 
+                    (catName === 'todos' && chip.textContent === 'Todos') ||
+                    (catName === 'Lanches' && chip.textContent === 'Burgers') ||
+                    (catName === 'Acompanhamentos' && chip.textContent === 'Porções') ||
+                    (catName === 'Bebidas' && chip.textContent === 'Bebidas') ||
+                    (catName === 'Sobremesas' && chip.textContent === 'Sobremesas')) {
+                    chip.classList.add('active');
+                } else {
+                    chip.classList.remove('active');
+                }
+            });
+
+            document.getElementById('cat-title-text').textContent = catName === 'todos' ? 'Todos os Itens' : catName;
+            renderMenu();
+        }
+
+        // Cart Actions
+        function updateCartUI() {
+            const badge = document.getElementById('cart-count-badge');
+            const totalPriceText = document.getElementById('cart-total-price');
+            const itemsContainer = document.getElementById('cart-items-container');
+            const actionBox = document.getElementById('cart-action-box');
+
+            const totalCount = cart.reduce((sum, item) => sum + item.quantity, 0);
+            badge.textContent = totalCount;
+
+            const subtotal = cart.reduce((sum, item) => sum + (item.price * item.quantity), 0);
+            totalPriceText.textContent = `R$ ${subtotal.toFixed(2).replace('.', ',')}`;
+
+            if (cart.length === 0) {
+                itemsContainer.innerHTML = `
+                    <p style="color: var(--text-muted); text-align: center; padding: 20px 0; font-size: 0.9rem;">
+                        Seu carrinho está vazio. Adicione itens para começar!
+                    </p>
+                `;
+                actionBox.style.display = 'none';
+            } else {
+                actionBox.style.display = 'block';
+                itemsContainer.innerHTML = '';
+                cart.forEach(item => {
+                    const row = document.createElement('div');
+                    row.className = 'cart-item-row animate-fade-in';
+                    row.innerHTML = `
+                        <div class="cart-item-info">
+                            <span class="cart-item-name">${item.name}</span>
+                            ${item.notes ? `<span class="cart-item-notes">${item.notes}</span>` : ''}
+                            <span style="font-size:0.8rem; font-weight:700; color:var(--primary);">R$ ${(item.price * item.quantity).toFixed(2).replace('.', ',')}</span>
+                        </div>
+                        <div class="cart-item-qty-control">
+                            <button class="qty-btn" onclick="changeQty('${item.id}', '${item.notes || ''}', -1)">-</button>
+                            <span class="qty-val">${item.quantity}</span>
+                            <button class="qty-btn" onclick="changeQty('${item.id}', '${item.notes || ''}', 1)">+</button>
+                        </div>
+                    `;
+                    itemsContainer.appendChild(row);
+                });
+            }
+        }
+
+        function addItemToCart(id, notes = '', quantity = 1) {
+            const menuItem = menuItems.find(m => m.id === id);
+            if (!menuItem) return;
+
+            // Find if item with same ID and notes already in cart
+            const existing = cart.find(c => c.id === id && c.notes === notes);
+            if (existing) {
+                existing.quantity += quantity;
+            } else {
+                cart.push({
+                    id: menuItem.id,
+                    name: menuItem.name,
+                    price: menuItem.price,
+                    quantity: quantity,
+                    notes: notes
+                });
+            }
+            updateCartUI();
+            
+            // Subtle bounce animation on cart icon
+            const badge = document.getElementById('cart-count-badge');
+            badge.style.transform = 'scale(1.3)';
+            setTimeout(() => badge.style.transform = 'scale(1)', 200);
+        }
+
+        function changeQty(id, notes, offset) {
+            const index = cart.findIndex(c => c.id === id && c.notes === notes);
+            if (index >= 0) {
+                cart[index].quantity += offset;
+                if (cart[index].quantity <= 0) {
+                    cart.splice(index, 1);
+                }
+                updateCartUI();
+            }
+        }
+
+        function toggleCartDrawer() {
+            const drawer = document.getElementById('cart-drawer');
+            const chevron = document.getElementById('chevron-icon');
+            
+            if (drawer.classList.contains('expanded')) {
+                drawer.classList.remove('expanded');
+                chevron.innerHTML = '<i data-lucide="chevron-up"></i>';
+            } else {
+                drawer.classList.add('expanded');
+                chevron.innerHTML = '<i data-lucide="chevron-down"></i>';
+            }
+            lucide.createIcons();
+        }
+
+        // Floating Gemini Chat Simulator
+        function openAIChat() {
+            document.getElementById('chat-overlay').classList.add('active');
+        }
+
+        function closeAIChat() {
+            document.getElementById('chat-overlay').classList.remove('active');
+        }
+
+        async function sendChatMessage() {
+            const inputField = document.getElementById('chat-input-text');
+            const text = inputField.value.trim();
+            if (!text) return;
+
+            // Add user message bubble
+            appendChatBubble(text, 'user');
+            inputField.value = '';
+
+            // Render typing indicator
+            const typingId = appendTypingIndicator();
+
+            // Run mock AI request
+            try {
+                const response = await window.AI.processClientRequest(text, menuItems, cart);
+                
+                // Remove typing indicator
+                document.getElementById(typingId).remove();
+
+                // Add AI bubble
+                appendChatBubble(response.reply, 'ai');
+
+                // Execute actions
+                if (response.actions && response.actions.length > 0) {
+                    response.actions.forEach(action => {
+                        if (action.type === 'ADD_TO_CART') {
+                            // Find real item price from original list to avoid drift
+                            const originalItem = menuItems.find(m => m.id === action.payload.id);
+                            let finalPrice = originalItem ? originalItem.price : action.payload.price;
+                            
+                            // Adjust price for additions from notes
+                            if (action.payload.notes.includes('Bacon extra')) finalPrice += 4.0;
+                            if (action.payload.notes.includes('Cheddar extra')) finalPrice += 3.0;
+
+                            const itemPayload = {
+                                ...action.payload,
+                                price: finalPrice
+                            };
+
+                            addItemToCart(itemPayload.id, itemPayload.notes, itemPayload.quantity);
+                            appendChatBubble(`➕ *Carrinho atualizado:* ${itemPayload.quantity}x ${itemPayload.name}`, 'system');
+                        }
+                    });
+                }
+            } catch (err) {
+                document.getElementById(typingId).remove();
+                appendChatBubble("Desculpe, tive uma oscilação na minha conexão cerebral. Pode tentar de novo?", 'ai');
+            }
+        }
+
+        function handleChatKey(event) {
+            if (event.key === 'Enter') {
+                sendChatMessage();
+            }
+        }
+
+        function sendQuickMessage(text) {
+            if (text === 'Limpar meu carrinho') {
+                cart = [];
+                updateCartUI();
+                appendChatBubble("🧹 Carrinho esvaziado!", 'system');
+                return;
+            }
+            document.getElementById('chat-input-text').value = text;
+            sendChatMessage();
+        }
+
+        function appendChatBubble(text, sender) {
+            const container = document.getElementById('chat-messages-container');
+            const bubble = document.createElement('div');
+            bubble.className = `chat-bubble chat-bubble-${sender} animate-fade-in`;
+            
+            // Simple markdown Bold replacement
+            let formattedText = text
+                .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+                .replace(/\*(.*?)\*/g, '<em>$1</em>')
+                .replace(/\n/g, '<br>');
+
+            bubble.innerHTML = formattedText;
+            container.appendChild(bubble);
+            container.scrollTop = container.scrollHeight;
+        }
+
+        function appendTypingIndicator() {
+            const container = document.getElementById('chat-messages-container');
+            const div = document.createElement('div');
+            const id = 'typing-' + Math.random().toString(36).substr(2, 9);
+            div.id = id;
+            div.className = 'chat-typing animate-fade-in';
+            div.innerHTML = `
+                <div class="typing-dot"></div>
+                <div class="typing-dot"></div>
+                <div class="typing-dot"></div>
+            `;
+            container.appendChild(div);
+            container.scrollTop = container.scrollHeight;
+            return id;
+        }
+
+        // Checkout Modal & Payments
+        function openCheckout() {
+            const subtotal = cart.reduce((sum, item) => sum + (item.price * item.quantity), 0);
+            document.getElementById('chk-subtotal').textContent = `R$ ${subtotal.toFixed(2).replace('.', ',')}`;
+            document.getElementById('chk-total').textContent = `R$ ${subtotal.toFixed(2).replace('.', ',')}`;
+            
+            document.getElementById('checkout-modal').classList.add('active');
+        }
+
+        function closeCheckout() {
+            document.getElementById('checkout-modal').classList.remove('active');
+        }
+
+        function selectPaymentMethod(method) {
+            selectedPaymentMethod = method;
+            document.getElementById('pay-opt-pix').classList.toggle('active', method === 'pix');
+            document.getElementById('pay-opt-card').classList.toggle('active', method === 'credit_card');
+            
+            document.getElementById('payment-pix-panel').style.display = method === 'pix' ? 'block' : 'none';
+            document.getElementById('payment-card-panel').style.display = method === 'credit_card' ? 'block' : 'none';
+        }
+
+        function copyPixKey() {
+            alert("Chave Pix copiada com sucesso! Transação Pix simulada confirmada pelo banco fictício.");
+        }
+
+        function updateCardMock() {
+            const num = document.getElementById('inp-card-num').value || '•••• •••• •••• ••••';
+            const exp = document.getElementById('inp-card-expiry').value || '12/32';
+            
+            document.getElementById('mock-card-num').textContent = num;
+            document.getElementById('mock-card-expiry').textContent = exp;
+        }
+
+        function submitOrder() {
+            if (cart.length === 0) return;
+
+            const subtotal = cart.reduce((sum, item) => sum + (item.price * item.quantity), 0);
+            const notes = document.getElementById('order-notes').value.trim();
+
+            const newOrder = {
+                id: 'ord-' + Math.random().toString(36).substr(2, 5).toUpperCase(),
+                restaurant_id: 'rest-001',
+                table_id: 't3', // Hardcoded table 3 for client app demo
+                created_by: 'Cliente (Mesa 3)',
+                type: 'table',
+                status: 'pending',
+                payment_status: selectedPaymentMethod === 'pix' ? 'paid' : 'pending',
+                payment_method: selectedPaymentMethod,
+                subtotal: subtotal,
+                delivery_fee: 0,
+                total: subtotal,
+                commission_value: Math.round((subtotal * 0.12) * 100) / 100,
+                queue_position: window.DB.getOrders().length + 1,
+                created_at: new Date().toISOString(),
+                items: cart.map((item, idx) => ({
+                    id: `item-${idx + 1}`,
+                    menu_item_id: item.id,
+                    name: item.name,
+                    quantity: item.quantity,
+                    price: item.price,
+                    notes: item.notes
+                }))
+            };
+
+            // Write order to Shared Realtime DB
+            window.DB.saveOrder(newOrder);
+
+            alert(`Pedido ${newOrder.id} enviado à cozinha com sucesso! Ele foi transmitido em tempo real para a tela do Caixa e da Cozinha.`);
+            
+            // Clean cart and close
+            cart = [];
+            document.getElementById('order-notes').value = '';
+            updateCartUI();
+            closeCheckout();
+            
+            // Add system bubble to chat if chat is active
+            if (document.getElementById('chat-overlay').classList.contains('active')) {
+                appendChatBubble(`🎉 **Seu pedido ${newOrder.id} foi enviado com sucesso!** Já está na fila de preparação da cozinha em tempo real.`, 'ai');
+            }
+        }
+
+        // Init
+        renderMenu();
+        updateCartUI();
+    </script>
+</body>
+</html>

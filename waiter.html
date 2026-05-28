@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FoodFlow - App do Garçom</title>
+    
+    <!-- Stylesheets -->
+    <link rel="stylesheet" href="css/theme.css">
+    <link rel="stylesheet" href="css/components.css">
+    
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    
+    <style>
+        body {
+            max-width: 480px;
+            margin: 0 auto;
+            border-left: 1px solid var(--border-color);
+            border-right: 1px solid var(--border-color);
+            background: #070a13;
+            min-height: 100vh;
+            padding-bottom: 30px;
+        }
+
+        .waiter-header {
+            padding: 20px;
+            background: var(--bg-surface);
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .waiter-profile {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .waiter-avatar {
+            width: 38px;
+            height: 38px;
+            border-radius: 50%;
+            background: var(--secondary-glow);
+            color: var(--secondary);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+        }
+
+        .tables-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 15px;
+            padding: 20px;
+        }
+
+        .table-card {
+            padding: 25px 15px;
+            text-align: center;
+            border-radius: var(--radius-md);
+            cursor: pointer;
+            transition: var(--transition-normal);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+        }
+
+        .table-card.available {
+            background: rgba(16, 185, 129, 0.05);
+            border: 1px solid rgba(16, 185, 129, 0.2);
+            color: var(--success);
+        }
+
+        .table-card.busy {
+            background: rgba(249, 115, 22, 0.05);
+            border: 1px solid rgba(249, 115, 22, 0.2);
+            color: var(--primary);
+        }
+
+        .table-card.bill-requested {
+            background: rgba(239, 68, 68, 0.05);
+            border: 1px solid rgba(239, 68, 68, 0.2);
+            color: var(--danger);
+        }
+
+        .table-icon-wrapper {
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid var(--border-color);
+        }
+
+        .table-card.available .table-icon-wrapper { border-color: rgba(16, 185, 129, 0.3); color: var(--success); }
+        .table-card.busy .table-icon-wrapper { border-color: rgba(249, 115, 22, 0.3); color: var(--primary); }
+        .table-card.bill-requested .table-icon-wrapper { border-color: rgba(239, 68, 68, 0.3); color: var(--danger); }
+
+        .table-name {
+            font-size: 1.15rem;
+            font-weight: 700;
+            font-family: var(--font-heading);
+        }
+
+        .table-status-label {
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            font-weight: bold;
+        }
+
+        /* Order Launcher Form */
+        .launcher-sheet-overlay {
+            position: fixed;
+            top: 0;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 100%;
+            max-width: 480px;
+            height: 100%;
+            background: rgba(5, 8, 16, 0.85);
+            backdrop-filter: blur(8px);
+            z-index: 100;
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-end;
+            opacity: 0;
+            pointer-events: none;
+            transition: var(--transition-normal);
+        }
+
+        .launcher-sheet-overlay.active {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .launcher-sheet {
+            background: var(--bg-surface);
+            border-top: 1px solid var(--border-color);
+            border-top-left-radius: var(--radius-lg);
+            border-top-right-radius: var(--radius-lg);
+            padding: 24px;
+            max-height: 80vh;
+            overflow-y: auto;
+            transform: translateY(100px);
+            transition: var(--transition-normal);
+        }
+
+        .launcher-sheet-overlay.active .launcher-sheet {
+            transform: translateY(0);
+        }
+
+        .table-detail-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            border-bottom: 1px solid var(--border-color);
+            padding-bottom: 15px;
+        }
+
+        .product-picker-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 10px 0;
+            border-bottom: 1px solid rgba(255,255,255,0.03);
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Header -->
+    <header class="waiter-header">
+        <div class="waiter-profile">
+            <div class="waiter-avatar">DS</div>
+            <div>
+                <h4 style="font-size:0.95rem;">Daniel Souza</h4>
+                <span style="font-size:0.75rem; color:var(--text-secondary);">Garçom Ativo</span>
+            </div>
+        </div>
+        <button class="btn btn-outline btn-sm" onclick="scanTableQR()">
+            <i data-lucide="qr-code"></i> Sincronizar Mesa
+        </button>
+    </header>
+
+    <div style="padding: 20px 20px 0 20px;">
+        <h3 style="font-size: 1.15rem; font-family: var(--font-heading); margin-bottom: 5px;">Salão Principal</h3>
+        <p style="font-size: 0.8rem; color: var(--text-secondary);">Clique na mesa para visualizar o consumo atual ou fazer lançamentos rápidos de produtos.</p>
+    </div>
+
+    <!-- Table Grid -->
+    <main class="tables-grid" id="tables-grid-container">
+        <!-- Tables are rendered here dynamically -->
+    </main>
+
+    <!-- Waiter Ordering Launcher Overlay Sheet -->
+    <div class="launcher-sheet-overlay" id="launcher-modal">
+        <div class="launcher-sheet">
+            <div class="table-detail-header">
+                <div>
+                    <h3 id="modal-table-title" style="font-size:1.3rem;">Mesa 1</h3>
+                    <span id="modal-table-status" class="badge">Disponível</span>
+                </div>
+                <button class="modal-close" onclick="closeLauncher()">&times;</button>
+            </div>
+
+            <!-- Active Orders List inside Table -->
+            <div id="table-consumption-panel" style="margin-bottom: 25px;">
+                <h4 style="font-size:0.9rem; color:var(--text-secondary); margin-bottom: 10px; text-transform:uppercase;">Consumo Atual</h4>
+                <div id="table-consumption-items" style="background:rgba(0,0,0,0.2); padding:15px; border-radius:var(--radius-md); max-height:150px; overflow-y:auto;">
+                    <!-- Consumption rows -->
+                </div>
+            </div>
+
+            <!-- Quick Add items -->
+            <h4 style="font-size:0.9rem; color:var(--text-secondary); margin-bottom: 12px; text-transform:uppercase;">Lançar Novo Item</h4>
+            <div style="display:flex; flex-direction:column; gap:10px; margin-bottom: 25px;" id="menu-picker-list">
+                <!-- Quick add list -->
+            </div>
+
+            <div style="display:flex; gap:12px;">
+                <button class="btn btn-outline" style="flex:1;" id="btn-request-bill" onclick="requestBill()">
+                    Solicitar Conta <i data-lucide="receipt"></i>
+                </button>
+                <button class="btn btn-primary" style="flex:1.2;" onclick="saveQuickLancement()">
+                    Enviar para Cozinha <i data-lucide="send"></i>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Scripts -->
+    <script src="js/database.js"></script>
+    <script src="js/auth.js"></script>
+    <script>
+        // Init Lucide
+        lucide.createIcons();
+
+        // State
+        let currentTableId = null;
+        let waiterCart = []; // items prepared to be added
+
+        // Load structures from DB
+        const tables = window.DB.getTables();
+        const menuItems = window.DB.getMenu();
+
+        // Subscribes to real-time events to sync table occupancy!
+        window.DB.subscribe('orders_changed', () => {
+            renderTables();
+            if (currentTableId) {
+                renderTableConsumption();
+            }
+        });
+
+        function renderTables() {
+            const grid = document.getElementById('tables-grid-container');
+            grid.innerHTML = '';
+
+            const orders = window.DB.getOrders();
+
+            tables.forEach(table => {
+                // Find if there is an active order for this table
+                const activeOrder = orders.find(o => o.table_id === table.id && o.status !== 'completed' && o.status !== 'cancelled');
+                
+                let occupancyStatus = 'available';
+                let statusLabel = 'Livre';
+                let totalSpent = 0;
+
+                if (activeOrder) {
+                    totalSpent = activeOrder.total;
+                    if (activeOrder.payment_status === 'pending' && activeOrder.status === 'ready') {
+                        occupancyStatus = 'bill-requested';
+                        statusLabel = 'A Pagar';
+                    } else {
+                        occupancyStatus = 'busy';
+                        statusLabel = 'Consumindo';
+                    }
+                }
+
+                const card = document.createElement('div');
+                card.className = `table-card ${occupancyStatus} glass-card animate-fade-in`;
+                card.onclick = () => openLauncher(table.id, occupancyStatus, activeOrder);
+                
+                card.innerHTML = `
+                    <div class="table-icon-wrapper">
+                        <i data-lucide="utensils" style="width:20px; height:20px;"></i>
+                    </div>
+                    <span class="table-name">${table.name}</span>
+                    <span class="table-status-label">${statusLabel}</span>
+                    ${totalSpent > 0 ? `<strong style="font-size:0.85rem;">R$ ${totalSpent.toFixed(2).replace('.',',')}</strong>` : ''}
+                `;
+                grid.appendChild(card);
+            });
+            lucide.createIcons();
+        }
+
+        function openLauncher(tableId, status, activeOrder) {
+            currentTableId = tableId;
+            waiterCart = []; // Reset fast cart
+            
+            const table = tables.find(t => t.id === tableId);
+            document.getElementById('modal-table-title').textContent = table.name;
+            
+            // Adjust badges
+            const badge = document.getElementById('modal-table-status');
+            badge.className = `badge badge-${status === 'available' ? 'completed' : status === 'busy' ? 'preparing' : 'danger'}`;
+            badge.textContent = status === 'available' ? 'Livre' : status === 'busy' ? 'Consumindo' : 'Conta Solicitada';
+
+            // Show current consumption
+            renderTableConsumption(activeOrder);
+
+            // Render quick additions list
+            renderMenuPicker();
+
+            document.getElementById('launcher-modal').classList.add('active');
+        }
+
+        function closeLauncher() {
+            document.getElementById('launcher-modal').classList.remove('active');
+            currentTableId = null;
+        }
+
+        function renderTableConsumption(passedOrder = null) {
+            const container = document.getElementById('table-consumption-items');
+            
+            const order = passedOrder || window.DB.getOrders().find(o => o.table_id === currentTableId && o.status !== 'completed' && o.status !== 'cancelled');
+
+            if (!order) {
+                container.innerHTML = `<p style="color:var(--text-muted); font-size:0.85rem; text-align:center; padding:10px 0;">Nenhum consumo registrado.</p>`;
+                document.getElementById('btn-request-bill').style.display = 'none';
+                return;
+            }
+
+            document.getElementById('btn-request-bill').style.display = 'inline-flex';
+            container.innerHTML = '';
+            order.items.forEach(item => {
+                container.innerHTML += `
+                    <div style="display:flex; justify-content:space-between; font-size:0.85rem; margin-bottom: 6px;">
+                        <span>${item.quantity}x ${item.name}</span>
+                        <strong>R$ ${(item.price * item.quantity).toFixed(2)}</strong>
+                    </div>
+                `;
+            });
+
+            container.innerHTML += `
+                <hr style="border:0; border-top:1px dashed var(--border-color); margin: 8px 0;">
+                <div style="display:flex; justify-content:space-between; font-size:0.9rem; font-weight:bold;">
+                    <span>Total Consumido:</span>
+                    <span style="color:var(--primary)">R$ ${order.total.toFixed(2)}</span>
+                </div>
+            `;
+        }
+
+        function renderMenuPicker() {
+            const container = document.getElementById('menu-picker-list');
+            container.innerHTML = '';
+
+            // Show couple of top popular items for rapid selecting
+            const topPopular = menuItems.slice(0, 4);
+
+            topPopular.forEach(item => {
+                const pickerRow = document.createElement('div');
+                pickerRow.className = 'product-picker-row animate-fade-in';
+                pickerRow.innerHTML = `
+                    <div style="display:flex; flex-direction:column;">
+                        <span style="font-size:0.9rem; font-weight:600;">${item.name}</span>
+                        <span style="font-size:0.8rem; color:var(--primary)">R$ ${item.price.toFixed(2)}</span>
+                    </div>
+                    <div style="display:flex; align-items:center; gap:8px;">
+                        <button class="qty-btn" onclick="modifyPickerQty('${item.id}', -1)">-</button>
+                        <span class="qty-val" id="pick-qty-${item.id}">0</span>
+                        <button class="qty-btn" onclick="modifyPickerQty('${item.id}', 1)">+</button>
+                    </div>
+                `;
+                container.appendChild(pickerRow);
+            });
+        }
+
+        function modifyPickerQty(itemId, offset) {
+            const qtyText = document.getElementById(`pick-qty-${itemId}`);
+            let curQty = parseInt(qtyText.textContent);
+            curQty += offset;
+            if (curQty < 0) curQty = 0;
+            qtyText.textContent = curQty;
+
+            // Update waiterCart state
+            const existingIdx = waiterCart.findIndex(w => w.id === itemId);
+            if (curQty === 0) {
+                if (existingIdx >= 0) waiterCart.splice(existingIdx, 1);
+            } else {
+                const item = menuItems.find(m => m.id === itemId);
+                if (existingIdx >= 0) {
+                    waiterCart[existingIdx].quantity = curQty;
+                } else {
+                    waiterCart.push({
+                        id: item.id,
+                        name: item.name,
+                        price: item.price,
+                        quantity: curQty
+                    });
+                }
+            }
+        }
+
+        function saveQuickLancement() {
+            if (waiterCart.length === 0) {
+                alert("Selecione pelo menos um item para lançar comanda!");
+                return;
+            }
+
+            const orders = window.DB.getOrders();
+            let activeOrder = orders.find(o => o.table_id === currentTableId && o.status !== 'completed' && o.status !== 'cancelled');
+
+            if (activeOrder) {
+                // ADD to existing active order!
+                waiterCart.forEach(newItem => {
+                    const existingItem = activeOrder.items.find(i => i.menu_item_id === newItem.id && !i.notes);
+                    if (existingItem) {
+                        existingItem.quantity += newItem.quantity;
+                    } else {
+                        activeOrder.items.push({
+                            id: `item-${activeOrder.items.length + 1}`,
+                            menu_item_id: newItem.id,
+                            name: newItem.name,
+                            quantity: newItem.quantity,
+                            price: newItem.price,
+                            notes: ''
+                        });
+                    }
+                });
+
+                // Recalculate totals
+                const newSub = activeOrder.items.reduce((sum, i) => sum + (i.price * i.quantity), 0);
+                activeOrder.subtotal = newSub;
+                activeOrder.total = newSub;
+                activeOrder.commission_value = Math.round((newSub * 0.12) * 100) / 100;
+                activeOrder.status = 'pending'; // Reset status to pending so kitchen sees new additions!
+
+                window.DB.saveOrder(activeOrder);
+            } else {
+                // CREATE new active order for table!
+                const subtotal = waiterCart.reduce((sum, item) => sum + (item.price * item.quantity), 0);
+                const newOrder = {
+                    id: 'ord-' + Math.random().toString(36).substr(2, 5).toUpperCase(),
+                    restaurant_id: 'rest-001',
+                    table_id: currentTableId,
+                    created_by: 'Daniel Souza (Garçom)',
+                    type: 'table',
+                    status: 'pending',
+                    payment_status: 'pending',
+                    payment_method: 'pix',
+                    subtotal: subtotal,
+                    delivery_fee: 0,
+                    total: subtotal,
+                    commission_value: Math.round((subtotal * 0.12) * 100) / 100,
+                    queue_position: orders.length + 1,
+                    items: waiterCart.map((item, idx) => ({
+                        id: `item-${idx + 1}`,
+                        menu_item_id: item.id,
+                        name: item.name,
+                        quantity: item.quantity,
+                        price: item.price,
+                        notes: ''
+                    }))
+                };
+                window.DB.saveOrder(newOrder);
+            }
+
+            alert("Comanda de mesa enviada com sucesso! A cozinha já recebeu em tempo real.");
+            closeLauncher();
+        }
+
+        function requestBill() {
+            const activeOrder = window.DB.getOrders().find(o => o.table_id === currentTableId && o.status !== 'completed' && o.status !== 'cancelled');
+            if (activeOrder) {
+                // Request bill: Mark order status as ready (completed preparation) and payment pending
+                activeOrder.status = 'ready';
+                window.DB.saveOrder(activeOrder);
+                alert("Fechamento solicitado! O Caixa foi notificado no monitor do PDV em tempo real para emitir a comanda final.");
+                closeLauncher();
+            }
+        }
+
+        function scanTableQR() {
+            const mockTableId = 't2'; // simulate scanning Mesa 2 QR Code
+            logScanSimulator(mockTableId);
+        }
+
+        function logScanSimulator(tableId) {
+            alert(`[SIMULAÇÃO CÂMERA] QR Code da MESA 2 lido com sucesso! Abrindo launcher para lançamento imediato.`);
+            openLauncher(tableId, 'available', null);
+        }
+
+        // Init
+        renderTables();
+    </script>
+</body>
+</html>
