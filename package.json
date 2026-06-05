@@ -55,8 +55,9 @@
       "icon": "icon.ico"
     },
     "linux": {
-      "target": "AppImage",
-      "category": "Utility"
+      "target": ["AppImage", "deb", "rpm"],
+      "category": "Office",
+      "executableName": "foodflow"
     }
   }
 }

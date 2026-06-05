@@ -4,6 +4,17 @@ Todas as alterações notáveis neste projeto serão documentadas neste arquivo 
 
 ---
 
+## [1.1.0] - 2026-06-05
+
+### ✨ Funcionalidades Adicionadas & Ajustes
+*   **GPS Real para Motoboy (`driver.html`)**: Integração da API de Geolocalização HTML5 nativa dos navegadores/celulares para capturar a posição em tempo real do entregador e plotá-la no mapa interativo com um marcador de satélite azul pulsante.
+*   **Algoritmo Haversine & TSP (`js/ai-engine.js`)**: Implementação de inteligência matemática no motor de rotas utilizando a fórmula de Haversine para geodistâncias esféricas e o algoritmo do Vizinho Mais Próximo para organizar entregas sequenciais mais rápidas.
+*   **Integração Fiscal SEFAZ NFC-e (`cashier.html`)**: Integração de layout fiscal regional com cálculo dinâmico de 6% do Simples Nacional no checkout e geração simulada de chaves de acesso tributárias de 44 dígitos e protocolos de homologação para auditoria comercial.
+*   **Configuração de Build Linux Expandida (`package.json`)**: Suporte nativo para empacotar o software de PC nas principais distribuições Linux através de pacotes Debian (`.deb`), RedHat (`.rpm`) e pacotes portáteis (`.AppImage`).
+*   **Esquema de Banco Supabase Real (`js/supabase-migration.sql`)**: Modelagem do banco relacional de produção com RLS (Row Level Security), triggers fiscais e chaves contábeis prontos para a nuvem.
+
+---
+
 ## [1.0.0] - 2026-05-27 (Lançamento Inicial)
 
 ### ✨ Funcionalidades Adicionadas

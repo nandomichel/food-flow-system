@@ -185,24 +185,63 @@ Responda de forma extremamente simpática, usando emojis apropriados.`;
     }
 
     // 3. Delivery Route Optimization Simulator
-    calculateOptimizedRoute(orders, driverId) {
-        // Simulates sorting delivery points by proximity (Traveling Salesperson Problem optimization)
-        // Grouping orders in Cerqueira César, Pinheiros, etc.
-        const driverName = window.DB.getStaff().find(s => s.id === driverId)?.name || 'Entregador';
+    // 3. Delivery Route Optimization Engine (Haversine Formula & Greedy TSP)
+    calculateOptimizedRoute(orders, driverCoords) {
+        if (!orders || orders.length === 0) return { optimizedOrderList: [], totalEstimatedTimeMin: 0 };
         
-        const sortedOrders = [...orders].sort((a, b) => {
-            // Sort by a mock distance factor
-            const valA = a.address?.number ? parseInt(a.address.number) : 100;
-            const valB = b.address?.number ? parseInt(b.address.number) : 100;
-            return valA - valB; // closer numbers grouped together
-        });
+        const startPoint = driverCoords || [-23.5615, -46.6620]; // Default to Paulista restaurant
+        let unvisited = [...orders];
+        let currentPos = startPoint;
+        let optimized = [];
+        let totalDistanceKm = 0;
+
+        // Haversine formula to calculate real geodistances in KM
+        const getDistance = (coords1, coords2) => {
+            const toRad = x => (x * Math.PI) / 180;
+            const R = 6371; // Earth radius in km
+            const dLat = toRad(coords2[0] - coords1[0]);
+            const dLon = toRad(coords2[1] - coords1[1]);
+            const lat1 = toRad(coords1[0]);
+            const lat2 = toRad(coords2[0]);
+
+            const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+                      Math.sin(dLon / 2) * Math.sin(dLon / 2) * Math.cos(lat1) * Math.cos(lat2);
+            const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+            return R * c;
+        };
+
+        // Nearest Neighbor algorithm to solve Travelling Salesperson Problem (TSP)
+        while (unvisited.length > 0) {
+            let nearestIdx = 0;
+            let minDistance = Infinity;
+
+            for (let i = 0; i < unvisited.length; i++) {
+                const orderCoords = unvisited[i].coords || [-23.5615 + (Math.random() - 0.5) * 0.01, -46.6620 + (Math.random() - 0.5) * 0.01];
+                const distance = getDistance(currentPos, orderCoords);
+                
+                if (distance < minDistance) {
+                    minDistance = distance;
+                    nearestIdx = i;
+                }
+            }
+
+            const nextOrder = unvisited.splice(nearestIdx, 1)[0];
+            totalDistanceKm += minDistance;
+            
+            // Average urban delivery speed 30km/h + 5 mins drop-off buffer per stop
+            nextOrder.estimated_travel_time_min = Math.round((minDistance / 30) * 60) + 5;
+            
+            optimized.push(nextOrder);
+            currentPos = nextOrder.coords || currentPos;
+        }
+
+        const totalEstimatedTimeMin = Math.round((totalDistanceKm / 25) * 60) + (optimized.length * 5);
 
         return {
-            driverId,
-            driverName,
-            optimizedOrderList: sortedOrders,
-            totalEstimatedTimeMin: sortedOrders.length * 12 + 6,
-            routeDescription: sortedOrders.map((o, idx) => `Parada ${idx+1}: ${o.address?.street}, ${o.address?.number} (${o.address?.neighborhood})`).join(' ➔ ')
+            optimizedOrderList: optimized,
+            totalDistanceKm: Math.round(totalDistanceKm * 100) / 100,
+            totalEstimatedTimeMin: totalEstimatedTimeMin,
+            routeDescription: optimized.map((o, idx) => `Parada ${idx+1}: ${o.address?.street || 'Alameda Santos'}, ${o.address?.number || 'S/N'}`).join(' ➔ ')
         };
     }
 }

@@ -248,6 +248,65 @@
         let mapMarkers = [];
         let routingLines = [];
 
+        // Local state
+        let deliveries = [];
+        let mapMarkers = [];
+        let routingLines = [];
+        let driverMarker = null; // Marker for driver's real GPS position
+
+        // 🛰️ Real-Time GPS Geolocation Tracker
+        function initGpsTracking() {
+            if ("geolocation" in navigator) {
+                // Watch driver position continuously
+                navigator.geolocation.watchPosition(
+                    (position) => {
+                        const lat = position.coords.latitude;
+                        const lng = position.coords.longitude;
+                        
+                        console.log(`GPS Location Updated: ${lat}, ${lng}`);
+                        updateDriverPositionOnMap(lat, lng);
+                        
+                        // Update in our simulated DB
+                        const staff = window.DB.getStaff();
+                        const me = staff.find(s => s.id === 's4');
+                        if (me) {
+                            me.current_gps_lat = lat;
+                            me.current_gps_lng = lng;
+                            me.last_gps_update = new Date().toISOString();
+                            localStorage.setItem('ff_staff', JSON.stringify(staff));
+                            // Notify system of staff coordinate change
+                            window.DB.broadcast('staff_changed', staff);
+                        }
+                    },
+                    (error) => {
+                        console.warn(`Erro no GPS: ${error.message}. Usando simulação padrão de rota.`);
+                        // Fallback fallback: set driver simulation to Paulista
+                        updateDriverPositionOnMap(restCoords[0] - 0.002, restCoords[1] + 0.002);
+                    },
+                    {
+                        enableHighAccuracy: true,
+                        timeout: 10000,
+                        maximumAge: 0
+                    }
+                );
+            } else {
+                console.warn("Geolocalização não suportada no navegador.");
+            }
+        }
+
+        function updateDriverPositionOnMap(lat, lng) {
+            const driverIcon = L.divIcon({
+                html: '<div style="background:var(--info); width:18px; height:18px; border-radius:50%; border:3px solid white; box-shadow:0 0 15px var(--info); animation: pulse-active 2s infinite;"></div>',
+                className: 'custom-div-icon-driver'
+            });
+
+            if (driverMarker) {
+                driverMarker.setLatLng([lat, lng]);
+            } else {
+                driverMarker = L.marker([lat, lng], { icon: driverIcon }).addTo(map).bindPopup('<b>Minha Posição (GPS)</b>');
+            }
+        }
+
         function fetchDeliveries() {
             deliveries = window.DB.getDeliveries().filter(d => d.status !== 'delivered');
             
@@ -345,16 +404,24 @@
             
             if (myActiveDeliveries.length === 0) return;
 
-            // Plot markers
-            myActiveDeliveries.forEach((del, idx) => {
+            // Solve TSP to find the optimized routing order
+            const driverLoc = driverMarker ? [driverMarker.getLatLng().lat, driverMarker.getLatLng().lng] : restCoords;
+            const optimizedResult = window.AI.calculateOptimizedRoute(myActiveDeliveries, driverLoc);
+            const sortedDeliveries = optimizedResult.optimizedOrderList;
+
+            // Plot markers in optimized order
+            sortedDeliveries.forEach((del, idx) => {
                 const marker = L.marker(del.coords, {icon: customerIcon})
                     .addTo(map)
-                    .bindPopup(`<b>Parada ${idx+1}</b><br>${del.address.street}, ${del.address.number}`);
+                    .bindPopup(`<b>Parada ${idx+1}</b><br>${del.address.street}, ${del.address.number}<br>Est. Viagem: ${del.estimated_travel_time_min} min`);
                 mapMarkers.push(marker);
             });
 
             // Draw clean simulated routing polylines connecting restaurant to deliveries in sequence
-            const routePoints = [restCoords, ...myActiveDeliveries.map(d => d.coords)];
+            const routePoints = [
+                driverMarker ? driverMarker.getLatLng() : restCoords, 
+                ...sortedDeliveries.map(d => d.coords)
+            ];
             
             // Draw visual blue route polyline
             const polyline = L.polyline(routePoints, {
@@ -371,10 +438,9 @@
             map.fitBounds(bounds, {padding: [30, 30]});
 
             // Update ETA Badge
-            const totalMinutes = myActiveDeliveries.length * 10 + 5;
             document.getElementById('eta-badge').innerHTML = `
                 <i data-lucide="navigation-2" style="width:12px; height:12px; color:var(--info)"></i>
-                <span>Rota Otimizada IA: ${totalMinutes} min totais</span>
+                <span>Rota Otimizada IA: ${optimizedResult.totalDistanceKm}km (${optimizedResult.totalEstimatedTimeMin} min totais)</span>
             `;
             lucide.createIcons();
         }
@@ -472,6 +538,7 @@
 
         // Initial Load
         fetchDeliveries();
+        initGpsTracking();
     </script>
 </body>
 </html>
