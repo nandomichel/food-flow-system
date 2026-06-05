@@ -384,15 +384,18 @@
             background: rgba(5, 8, 16, 0.9);
             backdrop-filter: blur(10px);
             z-index: 150;
-            display: none;
+            display: flex;
             flex-direction: column;
             opacity: 0;
-            transition: var(--transition-normal);
+            visibility: hidden;
+            pointer-events: none;
+            transition: opacity 0.3s ease, visibility 0.3s ease;
         }
 
         .chat-overlay.active {
-            display: flex;
             opacity: 1;
+            visibility: visible;
+            pointer-events: auto;
         }
 
         .chat-header {
