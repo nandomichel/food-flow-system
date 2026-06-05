@@ -193,14 +193,15 @@
         <section class="pdv-column">
             <div class="column-header-pdv">
                 <span>Lançar Balcão / Mesa Rápido</span>
-                <span style="font-size:0.8rem; color:var(--text-secondary);">Mesa 3 Selecionada</span>
+                <span style="font-size:0.8rem; color:var(--text-secondary);" id="pdv-selected-mode-text">Balcão Selecionado</span>
             </div>
             <div class="column-scroll">
                 <div class="form-group">
                     <label class="form-label">Tipo de Lançamento:</label>
-                    <div style="display:flex; gap:10px;">
-                        <button class="btn btn-secondary btn-sm" id="btn-type-balcao" style="flex:1;" onclick="setLaunchType('takeaway')">Balcão (Levar)</button>
-                        <button class="btn btn-outline btn-sm" id="btn-type-mesa" style="flex:1;" onclick="setLaunchType('table')">Mesa Consumo</button>
+                    <div style="display:flex; gap:8px;">
+                        <button class="btn btn-secondary btn-sm" id="btn-type-balcao" style="flex:1; padding: 6px 4px; font-size: 0.75rem;" onclick="setLaunchType('takeaway')">Balcão</button>
+                        <button class="btn btn-outline btn-sm" id="btn-type-mesa" style="flex:1; padding: 6px 4px; font-size: 0.75rem;" onclick="setLaunchType('table')">Mesa</button>
+                        <button class="btn btn-outline btn-sm" id="btn-type-entrega" style="flex:1; padding: 6px 4px; font-size: 0.75rem;" onclick="setLaunchType('delivery')">Entrega</button>
                     </div>
                 </div>
                 
@@ -212,6 +213,28 @@
                         <option value="t4">Mesa 4</option>
                         <option value="t5">Mesa 5</option>
                     </select>
+                </div>
+
+                <div id="delivery-address-box" style="display:none; background: rgba(255,255,255,0.02); padding: 12px; border-radius: var(--radius-sm); border: 1px solid var(--border-color); margin-bottom: 15px;">
+                    <h5 style="font-size:0.8rem; color:var(--info); margin-bottom: 8px;"><i data-lucide="map-pin" style="width:12px; height:12px; display:inline-block; vertical-align:middle; margin-right:4px;"></i> DADOS DE ENTREGA</h5>
+                    <div class="form-group" style="margin-bottom:8px;">
+                        <label class="form-label" style="font-size:0.7rem;">RUA / LOGRADOURO:</label>
+                        <input type="text" class="form-input" id="inp-deliv-street" placeholder="Rua das Flores">
+                    </div>
+                    <div style="display:flex; gap:8px; margin-bottom:8px;">
+                        <div class="form-group" style="flex:1; margin-bottom:0;">
+                            <label class="form-label" style="font-size:0.7rem;">NÚMERO:</label>
+                            <input type="text" class="form-input" id="inp-deliv-num" placeholder="123">
+                        </div>
+                        <div class="form-group" style="flex:2; margin-bottom:0;">
+                            <label class="form-label" style="font-size:0.7rem;">BAIRRO:</label>
+                            <input type="text" class="form-input" id="inp-deliv-neighborhood" placeholder="Jardins">
+                        </div>
+                    </div>
+                    <div class="form-group" style="margin-bottom:0;">
+                        <label class="form-label" style="font-size:0.7rem;">TAXA DE ENTREGA (R$):</label>
+                        <input type="number" class="form-input" id="inp-deliv-fee" value="6.00" step="0.50">
+                    </div>
                 </div>
 
                 <h4 style="font-size:0.9rem; color:var(--text-secondary); margin-bottom:12px; text-transform:uppercase;">Cardápio Express</h4>
@@ -296,6 +319,7 @@
 
     <!-- Scripts -->
     <script src="js/database.js"></script>
+    <script src="js/supabase-service.js"></script>
     <script src="js/auth.js"></script>
     <script>
         // Init Lucide
@@ -309,26 +333,62 @@
         let fastLaunchItems = [];
 
         function fetchOrders() {
-            orders = window.DB.getOrders();
-            renderQueue();
-            updateDailyRevenue();
+            if (window.Cloud && window.Cloud.isCloudActive) {
+                window.Cloud.getActiveOrders().then(updatedOrders => {
+                    orders = updatedOrders;
+                    renderQueue();
+                    updateDailyRevenue();
+                });
+            } else {
+                orders = window.DB.getOrders();
+                renderQueue();
+                updateDailyRevenue();
+            }
         }
 
         // Subscribes to real-time events to sync cashier grid
-        window.DB.subscribe('orders_changed', (updatedOrders) => {
-            orders = updatedOrders;
-            renderQueue();
-            updateDailyRevenue();
-            if (selectedOrderId) {
-                const refreshedOrder = orders.find(o => o.id === selectedOrderId);
-                if (refreshedOrder) {
-                    selectOrder(refreshedOrder.id);
-                } else {
-                    selectedOrderId = null;
-                    toggleTerminal(false);
+        if (window.Cloud) {
+            window.Cloud.subscribeToOrders((payload) => {
+                if (payload && payload.new && window.Cloud.isCloudActive) {
+                    window.Cloud.getActiveOrders().then(updatedOrders => {
+                        orders = updatedOrders;
+                        renderQueue();
+                        updateDailyRevenue();
+                        if (selectedOrderId) {
+                            selectOrder(selectedOrderId);
+                        }
+                    });
+                    return;
                 }
-            }
-        });
+                orders = Array.isArray(payload) ? payload : window.DB.getOrders();
+                renderQueue();
+                updateDailyRevenue();
+                if (selectedOrderId) {
+                    const refreshedOrder = orders.find(o => o.id === selectedOrderId);
+                    if (refreshedOrder) {
+                        selectOrder(refreshedOrder.id);
+                    } else {
+                        selectedOrderId = null;
+                        toggleTerminal(false);
+                    }
+                }
+            });
+        } else {
+            window.DB.subscribe('orders_changed', (updatedOrders) => {
+                orders = updatedOrders;
+                renderQueue();
+                updateDailyRevenue();
+                if (selectedOrderId) {
+                    const refreshedOrder = orders.find(o => o.id === selectedOrderId);
+                    if (refreshedOrder) {
+                        selectOrder(refreshedOrder.id);
+                    } else {
+                        selectedOrderId = null;
+                        toggleTerminal(false);
+                    }
+                }
+            });
+        }
 
         function renderQueue() {
             const queueList = document.getElementById('pdv-orders-queue');
@@ -418,8 +478,14 @@
             launchType = type;
             document.getElementById('btn-type-balcao').className = type === 'takeaway' ? 'btn btn-secondary btn-sm' : 'btn btn-outline btn-sm';
             document.getElementById('btn-type-mesa').className = type === 'table' ? 'btn btn-secondary btn-sm' : 'btn btn-outline btn-sm';
+            document.getElementById('btn-type-entrega').className = type === 'delivery' ? 'btn btn-secondary btn-sm' : 'btn btn-outline btn-sm';
             
             document.getElementById('mesa-select-box').style.display = type === 'table' ? 'block' : 'none';
+            document.getElementById('delivery-address-box').style.display = type === 'delivery' ? 'block' : 'none';
+            
+            document.getElementById('pdv-selected-mode-text').textContent = 
+                type === 'takeaway' ? 'Balcão Selecionado' : 
+                type === 'table' ? 'Mesa Selecionada' : 'Entrega por Motoboy Selecionada';
         }
 
         function renderCatalog() {
@@ -446,6 +512,27 @@
             const ordersCount = orders.length;
             const tableIdSelected = launchType === 'table' ? document.getElementById('sel-mesa-num').value : null;
 
+            let deliveryFee = 0;
+            let deliveryAddress = null;
+
+            if (launchType === 'delivery') {
+                const street = document.getElementById('inp-deliv-street').value.trim() || 'Rua das Palmeiras';
+                const num = document.getElementById('inp-deliv-num').value.trim() || '200';
+                const neighborhood = document.getElementById('inp-deliv-neighborhood').value.trim() || 'Jardins';
+                deliveryFee = parseFloat(document.getElementById('inp-deliv-fee').value) || 6.00;
+                
+                deliveryAddress = {
+                    street: street,
+                    number: num,
+                    neighborhood: neighborhood,
+                    city: 'São Paulo',
+                    state: 'SP'
+                };
+            }
+
+            const subtotal = item.price;
+            const total = subtotal + deliveryFee;
+
             const newPdvOrder = {
                 id: 'ord-' + Math.random().toString(36).substr(2, 5).toUpperCase(),
                 restaurant_id: 'rest-001',
@@ -455,16 +542,24 @@
                 status: 'pending',
                 payment_status: 'pending',
                 payment_method: 'pix',
-                subtotal: item.price,
-                delivery_fee: 0,
-                total: item.price,
-                commission_value: Math.round((item.price * 0.12) * 100) / 100,
+                subtotal: subtotal,
+                delivery_fee: deliveryFee,
+                total: total,
+                commission_value: Math.round((total * 0.12) * 100) / 100,
                 queue_position: ordersCount + 1,
+                delivery_address: deliveryAddress,
                 items: [{ id: 'item-1', menu_item_id: item.id, name: item.name, quantity: 1, price: item.price, notes: 'Lançado no caixa' }]
             };
 
-            window.DB.saveOrder(newPdvOrder);
-            alert(`Item ${item.name} lançado com sucesso! Pedido ${newPdvOrder.id} enviado em tempo real à cozinha.`);
+            if (window.Cloud) {
+                window.Cloud.createOrder(newPdvOrder).then(() => {
+                    fetchOrders();
+                    alert(`Item ${item.name} lançado com sucesso! Pedido ${newPdvOrder.id} enviado em tempo real à cozinha.`);
+                });
+            } else {
+                window.DB.saveOrder(newPdvOrder);
+                alert(`Item ${item.name} lançado com sucesso! Pedido ${newPdvOrder.id} enviado em tempo real à cozinha.`);
+            }
         }
 
         function processPdvPayment() {
@@ -479,27 +574,42 @@
                 order.payment_status = 'paid';
                 order.payment_method = method;
                 
-                window.DB.saveOrder(order);
+                const completeAction = () => {
+                    const randomKey = Math.floor(Math.random() * 100000000000000).toString().padStart(14, '0');
+                    const accessKey = `3526061234567800019965001${String(order.queue_position).padStart(9, '0')}${randomKey}`;
+                    const protocol = `1352600${Math.floor(Math.random() * 100000000)}`;
 
-                // Simulate SEFAZ NFC-e authorization key generation
-                const timestamp = new Date().getTime();
-                const randomKey = Math.floor(Math.random() * 100000000000000).toString().padStart(14, '0');
-                const accessKey = `3526061234567800019965001${String(order.queue_position).padStart(9, '0')}${randomKey}`;
-                const protocol = `1352600${Math.floor(Math.random() * 100000000)}`;
+                    alert(`Pagamento Confirmado no Caixa!\n\nNFC-e AUTORIZADA PELA SEFAZ!\nChave de Acesso: ${accessKey}\nProtocolo: ${protocol}\n\nValor integrado ao caixa com sucesso.`);
+                    
+                    selectedOrderId = null;
+                    toggleTerminal(false);
+                    fetchOrders();
+                };
 
-                alert(`Pagamento Confirmado no Caixa!\n\nNFC-e AUTORIZADA PELA SEFAZ!\nChave de Acesso: ${accessKey}\nProtocolo: ${protocol}\n\nValor integrado ao caixa com sucesso.`);
-                
-                selectedOrderId = null;
-                toggleTerminal(false);
+                if (window.Cloud) {
+                    window.Cloud.createOrder(order).then(completeAction);
+                } else {
+                    window.DB.saveOrder(order);
+                    completeAction();
+                }
             }
         }
 
         function cancelSelectedOrder() {
             if (selectedOrderId) {
-                window.DB.updateOrderStatus(selectedOrderId, 'cancelled');
-                alert(`Pedido ${selectedOrderId} cancelado pelo caixa.`);
-                selectedOrderId = null;
-                toggleTerminal(false);
+                if (window.Cloud) {
+                    window.Cloud.updateOrderStatus(selectedOrderId, 'cancelled').then(() => {
+                        alert(`Pedido ${selectedOrderId} cancelado pelo caixa.`);
+                        selectedOrderId = null;
+                        toggleTerminal(false);
+                        fetchOrders();
+                    });
+                } else {
+                    window.DB.updateOrderStatus(selectedOrderId, 'cancelled');
+                    alert(`Pedido ${selectedOrderId} cancelado pelo caixa.`);
+                    selectedOrderId = null;
+                    toggleTerminal(false);
+                }
             }
         }
 

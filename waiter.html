@@ -239,6 +239,7 @@
 
     <!-- Scripts -->
     <script src="js/database.js"></script>
+    <script src="js/supabase-service.js"></script>
     <script src="js/auth.js"></script>
     <script>
         // Init Lucide
@@ -248,17 +249,37 @@
         let currentTableId = null;
         let waiterCart = []; // items prepared to be added
 
-        // Load structures from DB
+        // Load structures from DB/Cloud
         const tables = window.DB.getTables();
-        const menuItems = window.DB.getMenu();
+        let menuItems = [];
+
+        function fetchMenu() {
+            if (window.Cloud) {
+                window.Cloud.getMenu().then(items => {
+                    menuItems = items;
+                });
+            } else {
+                menuItems = window.DB.getMenu();
+            }
+        }
+        fetchMenu();
 
         // Subscribes to real-time events to sync table occupancy!
-        window.DB.subscribe('orders_changed', () => {
-            renderTables();
-            if (currentTableId) {
-                renderTableConsumption();
-            }
-        });
+        if (window.Cloud) {
+            window.Cloud.subscribeToOrders(() => {
+                renderTables();
+                if (currentTableId) {
+                    renderTableConsumption();
+                }
+            });
+        } else {
+            window.DB.subscribe('orders_changed', () => {
+                renderTables();
+                if (currentTableId) {
+                    renderTableConsumption();
+                }
+            });
+        }
 
         function renderTables() {
             const grid = document.getElementById('tables-grid-container');
@@ -444,7 +465,16 @@
                 activeOrder.commission_value = Math.round((newSub * 0.12) * 100) / 100;
                 activeOrder.status = 'pending'; // Reset status to pending so kitchen sees new additions!
 
-                window.DB.saveOrder(activeOrder);
+                if (window.Cloud) {
+                    window.Cloud.createOrder(activeOrder).then(() => {
+                        alert("Comanda de mesa enviada com sucesso! A cozinha e o caixa receberam em tempo real.");
+                        closeLauncher();
+                    });
+                } else {
+                    window.DB.saveOrder(activeOrder);
+                    alert("Comanda de mesa enviada com sucesso! A cozinha e o caixa receberam em tempo real.");
+                    closeLauncher();
+                }
             } else {
                 // CREATE new active order for table!
                 const subtotal = waiterCart.reduce((sum, item) => sum + (item.price * item.quantity), 0);
@@ -471,11 +501,17 @@
                         notes: ''
                     }))
                 };
-                window.DB.saveOrder(newOrder);
+                if (window.Cloud) {
+                    window.Cloud.createOrder(newOrder).then(() => {
+                        alert("Comanda de mesa enviada com sucesso! A cozinha e o caixa receberam em tempo real.");
+                        closeLauncher();
+                    });
+                } else {
+                    window.DB.saveOrder(newOrder);
+                    alert("Comanda de mesa enviada com sucesso! A cozinha e o caixa receberam em tempo real.");
+                    closeLauncher();
+                }
             }
-
-            alert("Comanda de mesa enviada com sucesso! A cozinha já recebeu em tempo real.");
-            closeLauncher();
         }
 
         function requestBill() {
@@ -483,9 +519,16 @@
             if (activeOrder) {
                 // Request bill: Mark order status as ready (completed preparation) and payment pending
                 activeOrder.status = 'ready';
-                window.DB.saveOrder(activeOrder);
-                alert("Fechamento solicitado! O Caixa foi notificado no monitor do PDV em tempo real para emitir a comanda final.");
-                closeLauncher();
+                if (window.Cloud) {
+                    window.Cloud.createOrder(activeOrder).then(() => {
+                        alert("Fechamento solicitado! O Caixa foi notificado no monitor do PDV em tempo real para emitir a comanda final.");
+                        closeLauncher();
+                    });
+                } else {
+                    window.DB.saveOrder(activeOrder);
+                    alert("Fechamento solicitado! O Caixa foi notificado no monitor do PDV em tempo real para emitir a comanda final.");
+                    closeLauncher();
+                }
             }
         }
 

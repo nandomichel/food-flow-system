@@ -359,6 +359,7 @@
 
     <!-- Scripts -->
     <script src="js/database.js"></script>
+    <script src="js/supabase-service.js"></script>
     <script src="js/auth.js"></script>
     <script>
         // Init Lucide
@@ -369,25 +370,60 @@
 
         // Load & Listen to Realtime orders
         function fetchAndRenderOrders() {
-            orders = window.DB.getOrders();
-            renderKanban();
+            // Use window.Cloud to fetch active orders synchronously or asynchronously
+            if (window.Cloud && window.Cloud.isCloudActive) {
+                window.Cloud.getActiveOrders().then(updatedOrders => {
+                    orders = updatedOrders;
+                    renderKanban();
+                });
+            } else {
+                orders = window.DB.getOrders();
+                renderKanban();
+            }
         }
 
-        // Subscribe to real-time order updates across all open tabs!
-        window.DB.subscribe('orders_changed', (updatedOrders) => {
-            // Compare count of pending to play sound
-            const prevPendingCount = orders.filter(o => o.status === 'pending').length;
-            const newPendingCount = updatedOrders.filter(o => o.status === 'pending').length;
-            
-            orders = updatedOrders;
-            renderKanban();
+        // Subscribe to real-time order updates across all open tabs or cloud databases!
+        if (window.Cloud) {
+            window.Cloud.subscribeToOrders((payload) => {
+                // If it's a postgres changes payload format from Supabase
+                if (payload && payload.new) {
+                    if (window.Cloud.isCloudActive) {
+                        window.Cloud.getActiveOrders().then(updatedOrders => {
+                            orders = updatedOrders;
+                            renderKanban();
+                        });
+                        return;
+                    }
+                }
+                
+                // Fallback direct array payload
+                const updatedOrders = Array.isArray(payload) ? payload : window.DB.getOrders();
+                const prevPendingCount = orders.filter(o => o.status === 'pending').length;
+                const newPendingCount = updatedOrders.filter(o => o.status === 'pending').length;
+                
+                orders = updatedOrders;
+                renderKanban();
 
-            if (newPendingCount > prevPendingCount) {
-                // Play notification bell sound for new order!
-                const sound = document.getElementById('notif-sound');
-                sound.play().catch(e => console.log('Audio autoplay blocked initially'));
-            }
-        });
+                if (newPendingCount > prevPendingCount) {
+                    // Play notification bell sound for new order!
+                    const sound = document.getElementById('notif-sound');
+                    sound.play().catch(e => console.log('Audio autoplay blocked initially'));
+                }
+            });
+        } else {
+            window.DB.subscribe('orders_changed', (updatedOrders) => {
+                const prevPendingCount = orders.filter(o => o.status === 'pending').length;
+                const newPendingCount = updatedOrders.filter(o => o.status === 'pending').length;
+                
+                orders = updatedOrders;
+                renderKanban();
+
+                if (newPendingCount > prevPendingCount) {
+                    const sound = document.getElementById('notif-sound');
+                    sound.play().catch(e => console.log('Audio autoplay blocked initially'));
+                }
+            });
+        }
 
         function renderKanban() {
             const colPending = document.getElementById('col-pending');
@@ -502,15 +538,27 @@
         }
 
         function changeStatus(orderId, nextStatus) {
-            window.DB.updateOrderStatus(orderId, nextStatus);
+            if (window.Cloud) {
+                window.Cloud.updateOrderStatus(orderId, nextStatus).then(() => {
+                    fetchAndRenderOrders();
+                });
+            } else {
+                window.DB.updateOrderStatus(orderId, nextStatus);
+            }
         }
 
         function finishPreparation(orderId) {
             // 1. Move to ready in database
-            window.DB.updateOrderStatus(orderId, 'ready');
-
-            // 2. Simulate thermal ticket print via Bluetooth immediately!
-            simulateBluetoothTicket(orderId);
+            if (window.Cloud) {
+                window.Cloud.updateOrderStatus(orderId, 'ready').then(() => {
+                    fetchAndRenderOrders();
+                    // 2. Simulate thermal ticket print via Bluetooth immediately!
+                    simulateBluetoothTicket(orderId);
+                });
+            } else {
+                window.DB.updateOrderStatus(orderId, 'ready');
+                simulateBluetoothTicket(orderId);
+            }
         }
 
         // Bluetooth Print Simulation

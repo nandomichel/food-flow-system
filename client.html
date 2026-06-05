@@ -69,7 +69,7 @@
         /* Categories horizontal scroll */
         .cat-scroll {
             display: flex;
-            gap: 12px;
+            gap: 8px;
             overflow-x: auto;
             padding: 10px 20px;
             scrollbar-width: none; /* hide scrollbar firefox */
@@ -77,13 +77,13 @@
         .cat-scroll::-webkit-scrollbar { display: none; }
 
         .cat-chip {
-            padding: 8px 16px;
+            padding: 6px 12px;
             border-radius: var(--radius-full);
             background: var(--bg-surface);
             border: 1px solid var(--border-color);
             color: var(--text-secondary);
             font-weight: 600;
-            font-size: 0.85rem;
+            font-size: 0.78rem;
             white-space: nowrap;
             cursor: pointer;
             transition: var(--transition-fast);
@@ -588,14 +588,19 @@
     <!-- Header -->
     <header class="client-header">
         <div class="store-info">
-            <h2 class="text-gradient">Burger Lounge & Grill</h2>
-            <p><i data-lucide="map-pin" style="width:12px; height:12px;"></i> Av. Paulista, 1000 • São Paulo, SP</p>
+            <div style="display:flex; align-items:center; gap:10px;">
+                <div id="store-logo-icon" style="background:var(--primary-glow); color:var(--primary); width:32px; height:32px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-weight:bold; font-size:0.9rem;">
+                    B
+                </div>
+                <h2 class="text-gradient" id="store-name-text">Burger Lounge & Grill</h2>
+            </div>
+            <p><i data-lucide="map-pin" style="width:12px; height:12px;"></i> <span id="store-address-text">Av. Paulista, 1000 • São Paulo, SP</span></p>
         </div>
-        <div class="btn-glass btn-sm" style="border-radius: var(--radius-full);">Mesa 3</div>
+        <div class="btn-glass btn-sm" style="border-radius: var(--radius-full);" id="store-table-indicator">Mesa 3</div>
     </header>
 
     <!-- AI Promo Banner -->
-    <div class="client-banner">
+    <div class="client-banner" id="store-promo-banner">
         <h4>🤖 Peça por conversa com o Foody!</h4>
         <p>Clique no robozinho flutuante e diga o que deseja para que nossa IA monte seu pedido instantaneamente.</p>
     </div>
@@ -699,6 +704,14 @@
                 <button class="modal-close" onclick="closeCheckout()">&times;</button>
             </div>
             <div class="modal-body">
+                <!-- 📦 Tipo de Pedido (Consumir local, retirar, tele-entrega) -->
+                <h4 style="margin-bottom: 12px;">Como deseja receber seu pedido?</h4>
+                <div style="display:flex; gap:8px; margin-bottom: 20px;">
+                    <button class="btn btn-secondary btn-sm" id="btn-type-local" style="flex:1; padding:6px 4px; font-size:0.75rem;" onclick="setOrderType('table')">Mesa / Local</button>
+                    <button class="btn btn-outline btn-sm" id="btn-type-retirar" style="flex:1; padding:6px 4px; font-size:0.75rem;" onclick="setOrderType('takeaway')">Retirada</button>
+                    <button class="btn btn-outline btn-sm" id="btn-type-tele" style="flex:1; padding:6px 4px; font-size:0.75rem;" onclick="setOrderType('delivery')">Tele-Entrega</button>
+                </div>
+
                 <h4 style="margin-bottom: 15px;">Resumo Financeiro</h4>
                 <div style="background: rgba(255,255,255,0.02); padding: 15px; border-radius: var(--radius-md); border:1px solid var(--border-color); margin-bottom: 20px;">
                     <div style="display:flex; justify-content:space-between; font-size:0.9rem; margin-bottom: 8px;">
@@ -707,7 +720,7 @@
                     </div>
                     <div style="display:flex; justify-content:space-between; font-size:0.9rem; margin-bottom: 8px;">
                         <span style="color:var(--text-secondary)">Taxa de Entrega / Mesa:</span>
-                        <strong>R$ 0,00</strong>
+                        <strong id="chk-delivery-fee">R$ 0,00</strong>
                     </div>
                     <hr style="border:0; border-top: 1px solid var(--border-color); margin: 10px 0;">
                     <div style="display:flex; justify-content:space-between; font-size:1.1rem;">
@@ -726,13 +739,51 @@
                         <i data-lucide="credit-card" style="width:24px; height:24px;"></i>
                         <span>CARTÃO</span>
                     </div>
+                    <div class="payment-option-btn" id="pay-opt-cash" onclick="selectPaymentMethod('cash')" style="display:none;">
+                        <i data-lucide="banknote" style="width:24px; height:24px;"></i>
+                        <span>DINHEIRO</span>
+                    </div>
+                </div>
+
+                <!-- 🗺️ Delivery Customer & Location details (Google Login integrated) -->
+                <div id="delivery-customer-details" style="display:none; background: rgba(255, 255, 255, 0.01); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 15px; margin-bottom: 20px;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+                        <h4 style="font-size:0.85rem; color:var(--info); margin-bottom:0;"><i data-lucide="user" style="width:12px; height:12px; display:inline-block; vertical-align:middle; margin-right:4px;"></i> IDENTIFICAÇÃO DE ENTREGA</h4>
+                        <button class="btn btn-outline btn-sm" onclick="simulateGoogleLogin()" id="btn-google-login" style="padding:4px 8px; font-size:0.7rem;"><i data-lucide="chrome" style="width:10px; height:10px;"></i> Google Login</button>
+                    </div>
+
+                    <div class="form-group" style="margin-bottom:8px;">
+                        <label class="form-label" style="font-size:0.7rem;">NOME COMPLETO:</label>
+                        <input type="text" class="form-input" id="inp-cust-name" placeholder="Rogério da Silva">
+                    </div>
+                    <div class="form-group" style="margin-bottom:8px;">
+                        <label class="form-label" style="font-size:0.7rem;">TELEFONE / WHATSAPP:</label>
+                        <input type="text" class="form-input" id="inp-cust-phone" placeholder="(11) 99999-9999">
+                    </div>
+                    <div class="form-group" style="margin-bottom:8px;">
+                        <label class="form-label" style="font-size:0.7rem;">CPF (PARA EMISSÃO DE NF):</label>
+                        <input type="text" class="form-input" id="inp-cust-cpf" placeholder="123.456.789-00">
+                    </div>
+                    <div class="form-group" style="margin-bottom:8px;">
+                        <label class="form-label" style="font-size:0.7rem;">ENDEREÇO DE ENTREGA / RETIRADA:</label>
+                        <input type="text" class="form-input" id="inp-cust-address" placeholder="Alameda Santos, 1500 - Cerqueira César">
+                    </div>
+                </div>
+
+                <!-- 🔒 WiFi Geolocation Lock Panel (For table ordering validation) -->
+                <div id="wifi-lock-panel" style="display:none; background: rgba(239, 68, 68, 0.05); border: 1px dashed rgba(239, 68, 68, 0.3); border-radius: var(--radius-md); padding: 15px; margin-bottom: 20px; text-align: center;">
+                    <i data-lucide="wifi-off" style="width:28px; height:28px; color:var(--danger); margin-bottom:8px;"></i>
+                    <h5 style="font-size:0.85rem; color:var(--text-primary); margin-bottom:4px;">BLOQUEADO: WI-FI OPERACIONAL REQUERIDO</h5>
+                    <p style="font-size:0.75rem; color:var(--text-secondary); line-height:1.4;">
+                        Para fazer pedidos nesta mesa, conecte-se à rede Wi-Fi do restaurante **"Burger_Lounge_Guest"** ou valide seu código de presença com o garçom.
+                    </p>
+                    <button class="btn btn-outline btn-sm" style="margin-top:10px;" onclick="simulateWifiConnect()">Simular Conexão Wi-Fi Local <i data-lucide="wifi"></i></button>
                 </div>
 
                 <!-- Interactive Pix Panel -->
                 <div id="payment-pix-panel" style="text-align: center; background: rgba(16, 185, 129, 0.05); padding: 20px; border-radius: var(--radius-md); border: 1px dashed rgba(16, 185, 129, 0.3);">
-                    <p style="font-size:0.85rem; color:var(--text-secondary); margin-bottom: 15px;">Escaneie o QR Code abaixo ou copie a chave Pix Copia e Cola:</p>
+                    <p style="font-size:0.85rem; color:var(--text-secondary); margin-bottom: 15px;">Escaneie o QR Code abaixo ou copie a chave Pix:</p>
                     <div style="background: white; padding: 10px; width: 140px; height: 140px; margin: 0 auto 15px auto; border-radius: var(--radius-sm);">
-                        <!-- Simple Pix Mock QR -->
                         <svg viewBox="0 0 100 100" style="width:100%; height:100%">
                             <rect width="100" height="100" fill="white" />
                             <path d="M10,10 h20 v20 h-20 z M80,10 h20 v20 h-20 z M10,80 h20 v20 h-20 z M45,45 h10 v10 h-10 z" fill="#10b981" />
@@ -784,6 +835,21 @@
                         </div>
                     </div>
                 </div>
+
+                <!-- Interactive Cash Panel -->
+                <div id="payment-cash-panel" style="display:none; padding: 20px; background: rgba(245, 158, 11, 0.05); border-radius: var(--radius-md); border: 1px dashed rgba(245, 158, 11, 0.3);">
+                    <div style="text-align:center; color:var(--warning); margin-bottom:12px;">
+                        <i data-lucide="info" style="width:32px; height:32px;"></i>
+                    </div>
+                    <h5 style="font-size:0.85rem; font-weight:700; color:var(--text-primary); text-align:center; margin-bottom:6px;">PAGAMENTO EM DINHEIRO NA ENTREGA</h5>
+                    <p style="font-size:0.75rem; color:var(--text-secondary); line-height:1.4; text-align:center; margin-bottom:12px;">
+                        <strong>⚠️ REGRA DE SEGURANÇA:</strong> Por diretrizes da plataforma, o entregador está instruído a <strong>receber e conferir o valor em dinheiro antes</strong> de realizar a entrega do pacote em mãos.
+                    </p>
+                    <div class="form-group" style="margin-bottom:0;">
+                        <label class="form-label" style="font-size:0.7rem;">PRECISA DE TROCO PARA QUANTO?</label>
+                        <input type="text" class="form-input" id="inp-cash-change" placeholder="Ex: Troco para R$ 100,00 ou Não preciso">
+                    </div>
+                </div>
             </div>
             <div class="modal-footer">
                 <button class="btn btn-outline" onclick="closeCheckout()">Cancelar</button>
@@ -795,6 +861,7 @@
     <!-- Scripts -->
     <script src="js/database.js"></script>
     <script src="js/auth.js"></script>
+    <script src="js/supabase-service.js"></script>
     <script src="js/ai-engine.js"></script>
     <script>
         // Init Lucide
@@ -806,7 +873,18 @@
         let selectedPaymentMethod = 'pix';
 
         // Load Menu from Simulated Database
-        const menuItems = window.DB.getMenu();
+        let menuItems = window.DB.getMenu();
+
+        // Listen to changes in menu
+        window.DB.subscribe('menu_changed', (updatedMenu) => {
+            menuItems = updatedMenu;
+            renderMenu();
+        });
+
+        // Listen for real-time brand customizations from the owner panel
+        window.DB.subscribe('ff_restaurant_changed', () => {
+            applyRestaurantBranding();
+        });
 
         function renderMenu() {
             const listContainer = document.getElementById('menu-items-list');
@@ -817,6 +895,10 @@
                 : menuItems.filter(item => item.category === currentCategory);
 
             filtered.forEach(item => {
+                // Find if item has quantity in cart to display count
+                const cartItem = cart.find(c => c.id === item.id);
+                const quantityInCart = cartItem ? cartItem.quantity : 0;
+
                 const card = document.createElement('div');
                 card.className = 'product-card glass-card animate-fade-in';
                 card.innerHTML = `
@@ -828,9 +910,15 @@
                         </div>
                         <div class="product-footer">
                             <span class="product-price">R$ ${item.price.toFixed(2).replace('.', ',')}</span>
-                            <button class="btn-add-item" onclick="addItemToCart('${item.id}')">
-                                <i data-lucide="plus" style="width:16px; height:16px;"></i>
-                            </button>
+                            <div style="display:flex; align-items:center; gap:8px;">
+                                ${quantityInCart > 0 ? `
+                                    <button class="qty-btn" style="width:28px; height:28px;" onclick="changeQty('${item.id}', '', -1)">-</button>
+                                    <span class="qty-val" style="font-size:0.85rem; min-width:18px;">${quantityInCart}</span>
+                                ` : ''}
+                                <button class="qty-btn" style="width:28px; height:28px; background:var(--primary-glow); border-color:var(--primary); color:var(--primary);" onclick="addItemToCart('${item.id}')">
+                                    <i data-lucide="plus" style="width:14px; height:14px;"></i>
+                                </button>
+                            </div>
                         </div>
                     </div>
                 `;
@@ -922,6 +1010,7 @@
                 });
             }
             updateCartUI();
+            renderMenu();
             
             // Subtle bounce animation on cart icon
             const badge = document.getElementById('cart-count-badge');
@@ -937,6 +1026,7 @@
                     cart.splice(index, 1);
                 }
                 updateCartUI();
+                renderMenu();
             }
         }
 
@@ -1057,17 +1147,83 @@
                 <div class="typing-dot"></div>
                 <div class="typing-dot"></div>
             `;
-            container.appendChild(div);
-            container.scrollTop = container.scrollHeight;
             return id;
+        }
+
+        // Simulated States for validation locks
+        window.USER_CONNECTED_TO_WIFI = false; 
+
+        function simulateWifiConnect() {
+            window.USER_CONNECTED_TO_WIFI = true;
+            document.getElementById('wifi-lock-panel').style.display = 'none';
+            document.getElementById('btn-submit-order').disabled = false;
+            alert("🔒 Conectado com sucesso à rede wi-fi local 'Burger_Lounge_Guest'!");
+        }
+
+        function simulateGoogleLogin() {
+            document.getElementById('inp-cust-name').value = "Rogério da Silva";
+            document.getElementById('inp-cust-phone').value = "(11) 98765-4321";
+            document.getElementById('inp-cust-address').value = "Alameda Santos, 1500 - Cerqueira César";
+            document.getElementById('inp-cust-cpf').value = "123.456.789-00";
+            alert("🔑 Conta do Google vinculada com sucesso! Dados cadastrais preenchidos automaticamente.");
+        }
+
+        function setOrderType(type) {
+            window.CLIENT_ORDER_TYPE = type;
+            
+            // Adjust buttons active styling
+            document.getElementById('btn-type-local').className = type === 'table' ? 'btn btn-secondary btn-sm' : 'btn btn-outline btn-sm';
+            document.getElementById('btn-type-retirar').className = type === 'takeaway' ? 'btn btn-secondary btn-sm' : 'btn btn-outline btn-sm';
+            document.getElementById('btn-type-tele').className = type === 'delivery' ? 'btn btn-secondary btn-sm' : 'btn btn-outline btn-sm';
+
+            // Recalculate totals
+            const subtotal = cart.reduce((sum, item) => sum + (item.price * item.quantity), 0);
+            const isDelivery = type === 'delivery';
+            const deliveryFee = isDelivery ? 6.00 : 0;
+            const total = subtotal + deliveryFee;
+
+            document.getElementById('chk-subtotal').textContent = `R$ ${subtotal.toFixed(2).replace('.', ',')}`;
+            document.getElementById('chk-delivery-fee').textContent = `R$ ${deliveryFee.toFixed(2).replace('.', ',')}`;
+            document.getElementById('chk-total').textContent = `R$ ${total.toFixed(2).replace('.', ',')}`;
+
+            // Adjust panel visibilities
+            const delivDetails = document.getElementById('delivery-customer-details');
+            const payCashOpt = document.getElementById('pay-opt-cash');
+            const wifiLock = document.getElementById('wifi-lock-panel');
+            const submitBtn = document.getElementById('btn-submit-order');
+
+            if (type === 'delivery') {
+                delivDetails.style.display = 'block';
+                payCashOpt.style.display = 'flex';
+                wifiLock.style.display = 'none';
+                submitBtn.disabled = false;
+            } else if (type === 'takeaway') {
+                delivDetails.style.display = 'block'; // still need phone/name for counter pickup
+                payCashOpt.style.display = 'none';
+                wifiLock.style.display = 'none';
+                submitBtn.disabled = false;
+            } else { // table / local
+                delivDetails.style.display = 'none';
+                payCashOpt.style.display = 'none';
+                
+                if (!window.USER_CONNECTED_TO_WIFI) {
+                    wifiLock.style.display = 'block';
+                    submitBtn.disabled = true;
+                } else {
+                    wifiLock.style.display = 'none';
+                    submitBtn.disabled = false;
+                }
+            }
         }
 
         // Checkout Modal & Payments
         function openCheckout() {
-            const subtotal = cart.reduce((sum, item) => sum + (item.price * item.quantity), 0);
-            document.getElementById('chk-subtotal').textContent = `R$ ${subtotal.toFixed(2).replace('.', ',')}`;
-            document.getElementById('chk-total').textContent = `R$ ${subtotal.toFixed(2).replace('.', ',')}`;
-            
+            // Set initial buttons state from url routing parameters
+            const isDelivery = window.CLIENT_ORDER_TYPE === 'delivery';
+            setOrderType(isDelivery ? 'delivery' : 'table');
+
+            // Default checkout payment resets to pix
+            selectPaymentMethod('pix');
             document.getElementById('checkout-modal').classList.add('active');
         }
 
@@ -1077,14 +1233,18 @@
 
         function selectPaymentMethod(method) {
             selectedPaymentMethod = method;
+            window.PAYMENT_CONFIRMED = (method === 'cash'); // cash doesn't require pre-validation
             document.getElementById('pay-opt-pix').classList.toggle('active', method === 'pix');
             document.getElementById('pay-opt-card').classList.toggle('active', method === 'credit_card');
+            document.getElementById('pay-opt-cash').classList.toggle('active', method === 'cash');
             
             document.getElementById('payment-pix-panel').style.display = method === 'pix' ? 'block' : 'none';
             document.getElementById('payment-card-panel').style.display = method === 'credit_card' ? 'block' : 'none';
+            document.getElementById('payment-cash-panel').style.display = method === 'cash' ? 'block' : 'none';
         }
 
         function copyPixKey() {
+            window.PAYMENT_CONFIRMED = true;
             alert("Chave Pix copiada com sucesso! Transação Pix simulada confirmada pelo banco fictício.");
         }
 
@@ -1102,21 +1262,81 @@
             const subtotal = cart.reduce((sum, item) => sum + (item.price * item.quantity), 0);
             const notes = document.getElementById('order-notes').value.trim();
 
+            const isDelivery = window.CLIENT_ORDER_TYPE === 'delivery';
+            const isTakeaway = window.CLIENT_ORDER_TYPE === 'takeaway';
+            const deliveryFee = isDelivery ? 6.00 : 0;
+            const total = subtotal + deliveryFee;
+
+            let clientName = "Cliente";
+            let clientPhone = "";
+            let clientCpf = "";
+            let deliveryAddress = null;
+
+            if (isDelivery || isTakeaway) {
+                clientName = document.getElementById('inp-cust-name').value.trim();
+                clientPhone = document.getElementById('inp-cust-phone').value.trim();
+                clientCpf = document.getElementById('inp-cust-cpf').value.trim();
+                const addressText = document.getElementById('inp-cust-address').value.trim();
+
+                if (!clientName || !clientPhone || !clientCpf || !addressText) {
+                    alert("⚠️ Por favor, preencha todos os campos de identificação (Nome, Telefone, CPF) e endereço para a emissão da nota fiscal!");
+                    return;
+                }
+
+                if (clientCpf.replace(/\D/g, '').length < 11) {
+                    alert("⚠️ Por favor, preencha um CPF válido com 11 dígitos para emissão de nota fiscal.");
+                    return;
+                }
+
+                if (selectedPaymentMethod === 'pix' && !window.PAYMENT_CONFIRMED) {
+                    alert("⚠️ O pagamento via PIX ainda não foi detectado! Copie a chave Pix no painel acima para confirmar o pagamento simulado.");
+                    return;
+                }
+
+                if (selectedPaymentMethod === 'credit_card') {
+                    const cardNum = document.getElementById('inp-card-num').value.trim();
+                    const cardExp = document.getElementById('inp-card-expiry').value.trim();
+                    if (cardNum.length < 12 || cardExp.length < 4) {
+                        alert("⚠️ Por favor, preencha as informações do cartão de crédito antes de continuar com o pagamento.");
+                        return;
+                    }
+                }
+
+                // Map address text
+                deliveryAddress = {
+                    street: addressText.split(',')[0]?.trim() || addressText,
+                    number: addressText.split(',')[1]?.split('-')[0]?.trim() || 'S/N',
+                    neighborhood: addressText.split('-')[1]?.trim() || 'Centro',
+                    city: 'São Paulo',
+                    state: 'SP'
+                };
+            }
+
+            const tableLabel = isDelivery ? 'Delivery' : `Mesa ${window.CLIENT_TABLE_ID ? window.CLIENT_TABLE_ID.replace('t','') : '3'}`;
+
+            // Money vs Paid options
+            let paymentStatus = 'pending';
+            if (selectedPaymentMethod === 'pix' || selectedPaymentMethod === 'credit_card') {
+                paymentStatus = 'paid'; // instant payment required
+            }
+
             const newOrder = {
                 id: 'ord-' + Math.random().toString(36).substr(2, 5).toUpperCase(),
                 restaurant_id: 'rest-001',
-                table_id: 't3', // Hardcoded table 3 for client app demo
-                created_by: 'Cliente (Mesa 3)',
-                type: 'table',
+                table_id: isDelivery ? null : (window.CLIENT_TABLE_ID || 't3'),
+                created_by: `${clientName} (${tableLabel})`,
+                type: window.CLIENT_ORDER_TYPE || 'table',
                 status: 'pending',
-                payment_status: selectedPaymentMethod === 'pix' ? 'paid' : 'pending',
+                payment_status: paymentStatus,
                 payment_method: selectedPaymentMethod,
                 subtotal: subtotal,
-                delivery_fee: 0,
-                total: subtotal,
-                commission_value: Math.round((subtotal * 0.12) * 100) / 100,
+                delivery_fee: deliveryFee,
+                total: total,
+                commission_value: Math.round((total * 0.12) * 100) / 100,
                 queue_position: window.DB.getOrders().length + 1,
                 created_at: new Date().toISOString(),
+                delivery_address: deliveryAddress,
+                client_phone: clientPhone,
                 items: cart.map((item, idx) => ({
                     id: `item-${idx + 1}`,
                     menu_item_id: item.id,
@@ -1127,10 +1347,20 @@
                 }))
             };
 
-            // Write order to Shared Realtime DB
-            window.DB.saveOrder(newOrder);
+            // Warning prompt if cash selected
+            if (selectedPaymentMethod === 'cash') {
+                const changeInput = document.getElementById('inp-cash-change').value.trim() || 'Não';
+                newOrder.notes = (notes ? notes + ' | ' : '') + `PAGAMENTO EM DINHEIRO (Troco: ${changeInput}). OBS: Entregador deve cobrar antes de entregar o pacote.`;
+            }
 
-            alert(`Pedido ${newOrder.id} enviado à cozinha com sucesso! Ele foi transmitido em tempo real para a tela do Caixa e da Cozinha.`);
+            // Write order to Shared Cloud / Local DB
+            window.Cloud.createOrder(newOrder).then(res => {
+                let successMsg = `Pedido ${newOrder.id} enviado à cozinha com sucesso!`;
+                if (selectedPaymentMethod === 'cash') {
+                    successMsg += `\n\n⚠️ Lembre-se: O entregador receberá o pagamento em dinheiro de R$ ${total.toFixed(2)} antes de entregar os produtos em mãos.`;
+                }
+                alert(successMsg);
+            });
             
             // Clean cart and close
             cart = [];
@@ -1144,7 +1374,58 @@
             }
         }
 
+        // Apply customized branding dynamically based on active restaurant settings or query string params
+        function applyRestaurantBranding() {
+            // Retrieve current settings from database
+            const store = window.DB.getRestaurant();
+            if (store) {
+                document.getElementById('store-name-text').textContent = store.name;
+                
+                const addressStr = `${store.address.street}, ${store.address.number} • ${store.address.city}, ${store.address.state}`;
+                document.getElementById('store-address-text').textContent = addressStr;
+                
+                // Set logo first letter
+                document.getElementById('store-logo-icon').textContent = store.name.charAt(0).toUpperCase();
+
+                // Check for custom visual metadata (colors/logo)
+                if (store.branding) {
+                    if (store.branding.primaryColor) {
+                        document.documentElement.style.setProperty('--primary', store.branding.primaryColor);
+                    }
+                    if (store.branding.logoUrl) {
+                        document.getElementById('store-logo-icon').innerHTML = `<img src="${store.branding.logoUrl}" style="width:100%; height:100%; border-radius:50%; object-fit:cover;">`;
+                    }
+                    if (store.branding.bannerText) {
+                        document.getElementById('store-promo-banner').querySelector('p').textContent = store.branding.bannerText;
+                    }
+                }
+            }
+
+            // Version "site": check query parameters for table allocation (defaulting to table 3 if missing)
+            const urlParams = new URLSearchParams(window.location.search);
+            const tableParam = urlParams.get('mesa') || urlParams.get('table');
+            const deliveryMode = urlParams.get('entrega') || urlParams.get('delivery');
+            
+            const tableIndicator = document.getElementById('store-table-indicator');
+            if (deliveryMode === 'true') {
+                tableIndicator.innerHTML = `<i data-lucide="bike" style="width:12px; height:12px; display:inline-block; vertical-align:middle; margin-right:4px;"></i> Delivery`;
+                // Update table id for checkout order creation
+                window.CLIENT_TABLE_ID = null;
+                window.CLIENT_ORDER_TYPE = 'delivery';
+            } else if (tableParam) {
+                tableIndicator.textContent = `Mesa ${tableParam}`;
+                window.CLIENT_TABLE_ID = 't' + tableParam;
+                window.CLIENT_ORDER_TYPE = 'table';
+            } else {
+                tableIndicator.textContent = `Mesa 3`; // default demo
+                window.CLIENT_TABLE_ID = 't3';
+                window.CLIENT_ORDER_TYPE = 'table';
+            }
+            lucide.createIcons();
+        }
+
         // Init
+        applyRestaurantBranding();
         renderMenu();
         updateCartUI();
     </script>

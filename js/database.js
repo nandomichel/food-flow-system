@@ -179,6 +179,11 @@ class RealtimeDB {
         return JSON.parse(localStorage.getItem('ff_menu'));
     }
 
+    saveMenu(menu) {
+        localStorage.setItem('ff_menu', JSON.stringify(menu));
+        this.broadcast('menu_changed', menu);
+    }
+
     getTables() {
         return JSON.parse(localStorage.getItem('ff_tables'));
     }

@@ -304,6 +304,78 @@
 
     </section>
 
+    <!-- 🎨 Painel de Personalização Visual e Configuração de Marca do PWA/Site -->
+    <section class="glass-card" style="padding: 25px; margin-top: 25px;">
+        <h3 class="chart-title"><i data-lucide="palette" style="color:var(--primary)"></i> Personalização do Cardápio do Cliente (Site / PWA)</h3>
+        <p style="font-size:0.85rem; color:var(--text-secondary); margin-bottom:20px;">
+            Ajuste a identidade visual, logotipo e mensagens exibidos na versão PWA/Site para os seus clientes de mesa ou delivery em tempo real.
+        </p>
+        <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap:20px;">
+            <div class="form-group">
+                <label class="form-label">Nome do Estabelecimento:</label>
+                <input type="text" class="form-input" id="cfg-store-name" value="Burger Lounge & Grill">
+            </div>
+            <div class="form-group">
+                <label class="form-label">Endereço de Exibição:</label>
+                <input type="text" class="form-input" id="cfg-store-address" value="Av. Paulista, 1000 - SP">
+            </div>
+            <div class="form-group">
+                <label class="form-label">Mensagem do Banner Promocional:</label>
+                <input type="text" class="form-input" id="cfg-store-banner" value="Clique no robozinho flutuante e diga o que deseja para que nossa IA monte seu pedido instantaneamente.">
+            </div>
+            <div class="form-group">
+                <label class="form-label">Cor Principal de Marca (Hexadecimal):</label>
+                <div style="display:flex; gap:10px;">
+                    <input type="color" id="cfg-store-color" value="#f97316" style="width:45px; height:45px; border-radius:var(--radius-sm); border:none; cursor:pointer; background:none;">
+                    <input type="text" class="form-input" id="cfg-store-color-hex" value="#f97316" readonly>
+                </div>
+            </div>
+            <div class="form-group" style="grid-column: span 2;">
+                <label class="form-label">URL da Logomarca (Deixe vazio para usar a primeira letra do nome):</label>
+                <input type="text" class="form-input" id="cfg-store-logo" placeholder="https://exemplo.com/logo.png">
+            </div>
+        </div>
+        <div style="display:flex; justify-content:flex-end; gap:15px; margin-top:20px;">
+            <button class="btn btn-outline btn-sm" onclick="previewBranding()">Visualizar PWA</button>
+            <button class="btn btn-primary btn-sm" onclick="saveBranding()">Salvar Personalização de Marca <i data-lucide="check"></i></button>
+        </div>
+
+    <!-- 📦 Gestão do Cardápio & Cadastro Fiscal (NFC-e) -->
+    <section class="glass-card" style="padding: 25px; margin-top: 25px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px; flex-wrap: wrap; gap: 15px;">
+            <div>
+                <h3 class="chart-title" style="margin-bottom:5px;"><i data-lucide="package" style="color:var(--info)"></i> Gestão do Cardápio & Cadastro Fiscal (NFC-e)</h3>
+                <p style="font-size:0.85rem; color:var(--text-secondary);">
+                    Gerencie os produtos do cardápio, NCMs, códigos de barras e regras tributárias para a emissão correta de notas fiscais.
+                </p>
+            </div>
+            <div style="display:flex; gap:10px;">
+                <button class="btn btn-outline btn-sm" onclick="openXmlModal()"><i data-lucide="file-code" style="width:14px; height:14px; display:inline-block; vertical-align:middle;"></i> Importar XML de Compra</button>
+                <button class="btn btn-primary btn-sm" onclick="openManualProductModal()"><i data-lucide="plus" style="width:14px; height:14px; display:inline-block; vertical-align:middle;"></i> Novo Item Manual</button>
+            </div>
+        </div>
+
+        <div style="overflow-x:auto;">
+            <table class="prod-table" style="min-width: 700px;">
+                <thead>
+                    <tr>
+                        <th>Produto</th>
+                        <th>Categoria</th>
+                        <th>Preço Venda</th>
+                        <th>Código de Barras (EAN)</th>
+                        <th>NCM</th>
+                        <th>CST/CSOSN (ICMS)</th>
+                        <th>Ações</th>
+                    </tr>
+                </thead>
+                <tbody id="menu-table-body">
+                    <!-- Dynamic products listing -->
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+
     <!-- Monthly Platform License Billing Box (12% commission) -->
     <section class="invoice-box glass-card" style="margin-top:20px;">
         <div>
@@ -326,6 +398,7 @@
 
     <!-- Scripts -->
     <script src="js/database.js"></script>
+    <script src="js/supabase-service.js"></script>
     <script src="js/auth.js"></script>
     <script src="js/ai-engine.js"></script>
     <script>
@@ -460,6 +533,26 @@
         }
 
         // Subscribes to real-time events to refresh dashboard graphs automatically!
+        if (window.Cloud) {
+            window.Cloud.subscribeToOrders(() => {
+                // Fetch latest financials from DB to reload charts
+                financials = window.DB.getFinancials();
+                updateMetrics();
+                if (salesChartInstance && paymentChartInstance) {
+                    salesChartInstance.data.datasets[0].data = financials.map(f => f.totalSales);
+                    salesChartInstance.update();
+                    const p = { pix: 0, credit_card: 0, debit_card: 0, cash: 0 };
+                    financials.forEach(f => {
+                        p.pix += f.payments.pix;
+                        p.credit_card += f.payments.credit_card;
+                        p.debit_card += f.payments.debit_card;
+                        p.cash += f.payments.cash;
+                    });
+                    paymentChartInstance.data.datasets[0].data = [p.pix, p.credit_card, p.debit_card, p.cash];
+                    paymentChartInstance.update();
+                }
+            });
+        }
         window.DB.subscribe('financials_changed', (updatedFinancials) => {
             financials = updatedFinancials;
             updateMetrics();
@@ -520,10 +613,444 @@
             alert(`Fatura de Licença no valor de R$ ${fee.toLocaleString('pt-BR', {minimumFractionDigits: 2})} quitada com sucesso via Pix! Agradecemos a parceria constante.`);
         }
 
+        // --- CUSTOM BRANDING SERVICES ---
+        const colorInput = document.getElementById('cfg-store-color');
+        const colorHexInput = document.getElementById('cfg-store-color-hex');
+        
+        colorInput.addEventListener('input', (e) => {
+            colorHexInput.value = e.target.value;
+        });
+
+        // Load current configurations into fields on boot
+        function loadCurrentBrandingFields() {
+            const store = window.DB.getRestaurant();
+            if (store) {
+                document.getElementById('cfg-store-name').value = store.name;
+                document.getElementById('cfg-store-address').value = `${store.address.street}, ${store.address.number} - ${store.address.city}`;
+                if (store.branding) {
+                    if (store.branding.primaryColor) {
+                        colorInput.value = store.branding.primaryColor;
+                        colorHexInput.value = store.branding.primaryColor;
+                    }
+                    if (store.branding.logoUrl) {
+                        document.getElementById('cfg-store-logo').value = store.branding.logoUrl;
+                    }
+                    if (store.branding.bannerText) {
+                        document.getElementById('cfg-store-banner').value = store.branding.bannerText;
+                    }
+                }
+            }
+        }
+
+        function saveBranding() {
+            const name = document.getElementById('cfg-store-name').value.trim();
+            const addressInput = document.getElementById('cfg-store-address').value.trim();
+            const banner = document.getElementById('cfg-store-banner').value.trim();
+            const color = colorHexInput.value;
+            const logo = document.getElementById('cfg-store-logo').value.trim();
+
+            const store = window.DB.getRestaurant();
+            if (store) {
+                store.name = name;
+                
+                // Parse simple address input
+                const parts = addressInput.split(',');
+                store.address.street = parts[0]?.trim() || 'Av. Paulista';
+                store.address.number = parts[1]?.split('-')[0]?.trim() || '1000';
+                
+                store.branding = {
+                    primaryColor: color,
+                    logoUrl: logo,
+                    bannerText: banner
+                };
+
+                localStorage.setItem('ff_restaurant', JSON.stringify(store));
+                // Notify other tabs of branding changes
+                window.DB.broadcast('ff_restaurant_changed', store);
+                alert("Personalização de Marca salva com sucesso! O aplicativo do cliente já foi atualizado em tempo real.");
+            }
+        }
+
+        function previewBranding() {
+            // Open customer menu site view
+            window.open('client.html?mesa=3', '_blank');
+        }
+
+        // --- GESTÃO DO CARDÁPIO & FISCAL ---
+        function renderMenuTable() {
+            const menu = window.DB.getMenu();
+            const tbody = document.getElementById('menu-table-body');
+            tbody.innerHTML = '';
+
+            menu.forEach(item => {
+                const ean = item.ean_barcode || '<span style="color:var(--text-muted)">N/A (Casa)</span>';
+                const ncm = item.ncm_code || '2106.90.90';
+                const cst = item.icms_cst_csosn || '102';
+
+                tbody.innerHTML += `
+                    <tr>
+                        <td><strong>${item.name}</strong></td>
+                        <td>${item.category}</td>
+                        <td><strong>R$ ${item.price.toFixed(2).replace('.', ',')}</strong></td>
+                        <td>${ean}</td>
+                        <td><code>${ncm}</code></td>
+                        <td><span class="badge ${cst === '102' ? 'badge-pending' : 'badge-completed'}">${cst}</span></td>
+                        <td>
+                            <div style="display:flex; gap:8px;">
+                                <button class="btn btn-outline btn-sm" style="padding: 4px 8px; font-size:0.75rem;" onclick="editProduct('${item.id}')"><i data-lucide="edit-2" style="width:12px; height:12px;"></i></button>
+                                <button class="btn btn-outline btn-sm" style="padding: 4px 8px; font-size:0.75rem; border-color:var(--danger); color:var(--danger);" onclick="deleteProduct('${item.id}')"><i data-lucide="trash-2" style="width:12px; height:12px;"></i></button>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+            });
+            lucide.createIcons();
+        }
+
+        function openXmlModal() {
+            document.getElementById('xml-content-area').value = '';
+            document.getElementById('xml-modal').classList.add('active');
+        }
+        function closeXmlModal() {
+            document.getElementById('xml-modal').classList.remove('active');
+        }
+
+        function openManualProductModal(isEdit = false) {
+            if (!isEdit) {
+                document.getElementById('prod-edit-id').value = '';
+                document.getElementById('prod-name').value = '';
+                document.getElementById('prod-price').value = '';
+                document.getElementById('prod-category').value = 'Lanches';
+                document.getElementById('prod-desc').value = '';
+                document.getElementById('prod-barcode').value = '';
+                document.getElementById('prod-ncm').value = '2106.90.90';
+                document.getElementById('prod-cst').value = '102';
+                document.getElementById('product-modal-title').textContent = 'Cadastrar Novo Produto';
+            }
+            document.getElementById('manual-product-modal').classList.add('active');
+        }
+        function closeManualProductModal() {
+            document.getElementById('manual-product-modal').classList.remove('active');
+        }
+
+        function loadMockXml() {
+            const mockXml = `<?xml version="1.0" encoding="UTF-8"?>
+<infNFe Id="NFe35260612345678000199550010000045231000045236">
+  <emit>
+    <CNPJ>45.232.122/0001-08</CNPJ>
+    <xNome>DISTRIBUIDORA DE BEBIDAS UNIAO LTDA</xNome>
+  </emit>
+  <det nItem="1">
+    <prod>
+      <cProd>00012</cProd>
+      <cEAN>7891000100103</cEAN>
+      <xProd>COCA COLA LATA 350ML</xProd>
+      <NCM>2202.10.00</NCM>
+      <uCom>UN</uCom>
+      <qCom>120.0000</qCom>
+      <vUnCom>3.50</vUnCom>
+    </prod>
+    <imposto>
+      <ICMS>
+        <ICMS60>
+          <CST>500</CST>
+        </ICMS60>
+      </ICMS>
+    </imposto>
+  </det>
+  <det nItem="2">
+    <prod>
+      <cProd>00445</cProd>
+      <cEAN>7622300822645</cEAN>
+      <xProd>CHOCOLATE BIS AO LEITE 126G</xProd>
+      <NCM>1806.32.10</NCM>
+      <uCom>UN</uCom>
+      <qCom>50.0000</qCom>
+      <vUnCom>5.00</vUnCom>
+    </prod>
+    <imposto>
+      <ICMS>
+        <ICMS60>
+          <CST>500</CST>
+        </ICMS60>
+      </ICMS>
+    </imposto>
+  </det>
+  <det nItem="3">
+    <prod>
+      <cProd>00918</cProd>
+      <cEAN>7896045504781</cEAN>
+      <xProd>CERVEJA HEINEKEN LATA 350ML</xProd>
+      <NCM>2203.00.00</NCM>
+      <uCom>UN</uCom>
+      <qCom>60.0000</qCom>
+      <vUnCom>6.50</vUnCom>
+    </prod>
+    <imposto>
+      <ICMS>
+        <ICMS60>
+          <CST>500</CST>
+        </ICMS60>
+      </ICMS>
+    </imposto>
+  </det>
+</infNFe>`;
+            document.getElementById('xml-content-area').value = mockXml;
+        }
+
+        function processXmlImport() {
+            const xmlText = document.getElementById('xml-content-area').value.trim();
+            if (!xmlText) {
+                alert("⚠️ Por favor, cole ou carregue o XML antes de processar.");
+                return;
+            }
+
+            try {
+                const parser = new DOMParser();
+                const xmlDoc = parser.parseFromString(xmlText, "text/xml");
+                
+                const errorNode = xmlDoc.querySelector('parsererror');
+                if (errorNode) {
+                    throw new Error("XML inválido ou mal formatado.");
+                }
+
+                const emitName = xmlDoc.querySelector('emit xNome')?.textContent || "Fornecedor Importado";
+                const details = xmlDoc.querySelectorAll('det');
+                
+                if (details.length === 0) {
+                    alert("⚠️ Nenhum produto (<det>) encontrado no XML.");
+                    return;
+                }
+
+                const menu = window.DB.getMenu();
+                let importedCount = 0;
+
+                details.forEach(det => {
+                    const ean = det.querySelector('prod cEAN')?.textContent || '';
+                    const nameRaw = det.querySelector('prod xProd')?.textContent || '';
+                    const ncm = det.querySelector('prod NCM')?.textContent || '2106.90.90';
+                    const unitPrice = parseFloat(det.querySelector('prod vUnCom')?.textContent) || 0;
+                    const cst = det.querySelector('CST')?.textContent || '500';
+
+                    if (!nameRaw) return;
+
+                    let finalName = nameRaw.toLowerCase().split(' ').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+                    const salesPrice = Math.round((unitPrice * 1.8) * 100) / 100;
+                    
+                    let category = 'Bebidas';
+                    if (finalName.includes('Bis') || finalName.includes('Chocolate') || finalName.includes('Doce') || finalName.includes('Sobremesa')) {
+                        category = 'Sobremesas';
+                    }
+
+                    const existingIdx = menu.findIndex(m => (ean && m.ean_barcode === ean) || m.name.toLowerCase() === finalName.toLowerCase());
+                    
+                    const productPayload = {
+                        name: finalName,
+                        price: salesPrice,
+                        category: category,
+                        description: `Importado de ${emitName}`,
+                        ean_barcode: ean,
+                        ncm_code: ncm,
+                        icms_cst_csosn: cst,
+                        image_url: category === 'Bebidas' 
+                            ? 'https://images.unsplash.com/photo-1513558161293-cdaf765ed2fd?w=400&q=80'
+                            : 'https://images.unsplash.com/photo-1572490122747-3968b75cc699?w=400&q=80',
+                        is_available: true,
+                        ingredients: []
+                    };
+
+                    if (existingIdx >= 0) {
+                        menu[existingIdx] = { ...menu[existingIdx], ...productPayload };
+                    } else {
+                        productPayload.id = 'm-' + Math.random().toString(36).substr(2, 5);
+                        menu.push(productPayload);
+                    }
+                    importedCount++;
+                });
+
+                window.DB.saveMenu(menu);
+                renderMenuTable();
+                closeXmlModal();
+                alert(`🎉 Sucesso! ${importedCount} produtos importados/atualizados com sucesso a partir do XML de "${emitName}".`);
+
+            } catch (err) {
+                alert(`❌ Erro ao processar o XML: ${err.message}`);
+            }
+        }
+
+        function saveProductManual() {
+            const id = document.getElementById('prod-edit-id').value;
+            const name = document.getElementById('prod-name').value.trim();
+            const price = parseFloat(document.getElementById('prod-price').value);
+            const category = document.getElementById('prod-category').value;
+            const desc = document.getElementById('prod-desc').value.trim();
+            const barcode = document.getElementById('prod-barcode').value.trim();
+            const ncm = document.getElementById('prod-ncm').value.trim();
+            const cst = document.getElementById('prod-cst').value;
+
+            if (!name || isNaN(price) || price <= 0) {
+                alert("⚠️ Por favor, preencha o Nome e o Preço de venda corretamente.");
+                return;
+            }
+
+            const menu = window.DB.getMenu();
+
+            const productPayload = {
+                name: name,
+                price: price,
+                category: category,
+                description: desc || `Item da categoria ${category}`,
+                ean_barcode: barcode || null,
+                ncm_code: ncm || '2106.90.90',
+                icms_cst_csosn: cst,
+                is_available: true,
+                ingredients: []
+            };
+
+            if (id) {
+                const idx = menu.findIndex(m => m.id === id);
+                if (idx >= 0) {
+                    menu[idx] = { ...menu[idx], ...productPayload };
+                }
+            } else {
+                productPayload.id = 'm-' + Math.random().toString(36).substr(2, 5);
+                productPayload.image_url = 'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=400&q=80';
+                menu.push(productPayload);
+            }
+
+            window.DB.saveMenu(menu);
+            renderMenuTable();
+            closeManualProductModal();
+            alert("✅ Produto salvo com sucesso e sincronizado no cardápio do cliente!");
+        }
+
+        function editProduct(id) {
+            const menu = window.DB.getMenu();
+            const item = menu.find(m => m.id === id);
+            if (item) {
+                document.getElementById('prod-edit-id').value = item.id;
+                document.getElementById('prod-name').value = item.name;
+                document.getElementById('prod-price').value = item.price;
+                document.getElementById('prod-category').value = item.category;
+                document.getElementById('prod-desc').value = item.description || '';
+                document.getElementById('prod-barcode').value = item.ean_barcode || '';
+                document.getElementById('prod-ncm').value = item.ncm_code || '2106.90.90';
+                document.getElementById('prod-cst').value = item.icms_cst_csosn || '102';
+                
+                document.getElementById('product-modal-title').textContent = 'Editar Produto';
+                openManualProductModal(true);
+            }
+        }
+
+        function deleteProduct(id) {
+            if (confirm("Tem certeza que deseja remover este produto do cardápio?")) {
+                const menu = window.DB.getMenu();
+                const filtered = menu.filter(m => m.id !== id);
+                window.DB.saveMenu(filtered);
+                renderMenuTable();
+            }
+        }
+
         // Init
         updateMetrics();
         renderStaffTable();
         initCharts();
+        loadCurrentBrandingFields();
+        renderMenuTable();
+
+        // Listen to updates from other tabs
+        window.DB.subscribe('menu_changed', () => {
+            renderMenuTable();
+        });
     </script>
+
+    <!-- Modals Markup -->
+    <!-- XML Import Modal -->
+    <div class="modal-overlay" id="xml-modal">
+        <div class="modal-container" style="max-width: 600px;">
+            <div class="modal-header">
+                <h3 class="modal-title">Importar Produtos via XML</h3>
+                <button class="modal-close" onclick="closeXmlModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <p style="font-size:0.85rem; color:var(--text-secondary); margin-bottom:15px;">
+                    Cole o conteúdo do XML da Nota Fiscal (NF-e) do fornecedor ou use o modelo simulado padrão para testar a importação:
+                </p>
+                <div class="form-group">
+                    <label class="form-label">Conteúdo do Arquivo XML:</label>
+                    <textarea class="form-input" id="xml-content-area" rows="10" style="font-family:monospace; font-size:0.75rem; background:rgba(0,0,0,0.3); resize:vertical;"></textarea>
+                </div>
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-top:10px;">
+                    <button class="btn btn-outline btn-sm" onclick="loadMockXml()">Carregar XML de Exemplo (Bebidas/Doces)</button>
+                    <span style="font-size:0.75rem; color:var(--text-muted);">Simulador de Notas Fiscais União</span>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-outline" onclick="closeXmlModal()">Cancelar</button>
+                <button class="btn btn-primary" onclick="processXmlImport()">Processar e Salvar XML <i data-lucide="upload-cloud"></i></button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Manual Product Modal -->
+    <div class="modal-overlay" id="manual-product-modal">
+        <div class="modal-container" style="max-width: 500px;">
+            <div class="modal-header">
+                <h3 class="modal-title" id="product-modal-title">Cadastrar Novo Produto</h3>
+                <button class="modal-close" onclick="closeManualProductModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="prod-edit-id">
+                <div class="form-group">
+                    <label class="form-label">Nome do Produto:</label>
+                    <input type="text" class="form-input" id="prod-name" placeholder="Ex: Batata Frita com Cheddar">
+                </div>
+                <div style="display:flex; gap:12px;">
+                    <div class="form-group" style="flex:1;">
+                        <label class="form-label">Preço de Venda (R$):</label>
+                        <input type="number" class="form-input" id="prod-price" placeholder="29.90" step="0.01">
+                    </div>
+                    <div class="form-group" style="flex:1;">
+                        <label class="form-label">Categoria:</label>
+                        <select class="form-input" id="prod-category">
+                            <option value="Lanches">Burgers / Lanches</option>
+                            <option value="Acompanhamentos">Acompanhamentos</option>
+                            <option value="Bebidas">Bebidas</option>
+                            <option value="Sobremesas">Sobremesas</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Descrição / Ingredientes:</label>
+                    <input type="text" class="form-input" id="prod-desc" placeholder="Ex: Deliciosa porção de batatas com cheddar cremoso.">
+                </div>
+                
+                <h4 style="font-size:0.85rem; color:var(--primary); margin: 15px 0 10px 0; border-bottom:1px solid var(--border-color); padding-bottom:5px;">DADOS FISCAIS (EMISSÃO NFC-e)</h4>
+                
+                <div class="form-group">
+                    <label class="form-label">Código de Barras (EAN / GTIN):</label>
+                    <input type="text" class="form-input" id="prod-barcode" placeholder="Ex: 7891000100103 (Deixe em branco se for preparado na casa)">
+                </div>
+                <div style="display:flex; gap:12px;">
+                    <div class="form-group" style="flex:1;">
+                        <label class="form-label">NCM (Nomenclatura Fiscal):</label>
+                        <input type="text" class="form-input" id="prod-ncm" placeholder="Ex: 2106.90.90">
+                    </div>
+                    <div class="form-group" style="flex:1;">
+                        <label class="form-label">CST / CSOSN (ICMS):</label>
+                        <select class="form-input" id="prod-cst">
+                            <option value="102">102 - Simples Nac. Sem Crédito</option>
+                            <option value="500">500 - ICMS Cobrado por ST</option>
+                            <option value="060">060 - Regime Geral por ST</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-outline" onclick="closeManualProductModal()">Cancelar</button>
+                <button class="btn btn-primary" onclick="saveProductManual()">Salvar Produto <i data-lucide="check"></i></button>
+            </div>
+        </div>
+    </div>
 </body>
 </html>
