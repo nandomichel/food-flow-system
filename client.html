@@ -880,6 +880,13 @@
     <script src="js/supabase-service.js"></script>
     <script src="js/ai-engine.js"></script>
     <script>
+        // Safe Lucide mock if CDN failed to load
+        if (typeof lucide === 'undefined') {
+            window.lucide = {
+                createIcons: function() { console.warn("Lucide library was not loaded. Mocking createIcons."); }
+            };
+        }
+
         // Init Lucide
         lucide.createIcons();
 
