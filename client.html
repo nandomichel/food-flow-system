@@ -1094,6 +1094,12 @@
 
                             addItemToCart(itemPayload.id, itemPayload.notes, itemPayload.quantity);
                             appendChatBubble(`➕ *Carrinho atualizado:* ${itemPayload.quantity}x ${itemPayload.name}`, 'system');
+                        } else if (action.type === 'SET_ORDER_TYPE') {
+                            setOrderType(action.payload);
+                            appendChatBubble(`📦 *Modo de Entrega definido:* ${action.payload === 'delivery' ? 'Tele-Entrega' : action.payload === 'takeaway' ? 'Retirada' : 'Mesa/Local'}`, 'system');
+                        } else if (action.type === 'SET_PAYMENT_METHOD') {
+                            selectPaymentMethod(action.payload);
+                            appendChatBubble(`💳 *Forma de Pagamento definida:* ${action.payload === 'pix' ? 'PIX' : action.payload === 'credit_card' ? 'Cartão' : 'Dinheiro'}`, 'system');
                         }
                     });
                 }
