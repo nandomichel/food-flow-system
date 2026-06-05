@@ -674,7 +674,7 @@
 
     <!-- Floating AI Assistant Button -->
     <div class="ai-assistant-btn" onclick="openAIChat()">
-        <i data-lucide="bot" style="width: 28px; height: 28px;"></i>
+        <i data-lucide="bot" style="width: 28px; height: 28px; display: flex; align-items: center; justify-content: center;">🤖</i>
     </div>
 
     <!-- AI Chat Overlay (Gemini Interface) -->
@@ -883,6 +883,12 @@
     <script src="js/supabase-service.js"></script>
     <script src="js/ai-engine.js"></script>
     <script>
+        // Global error debugger alert for diagnostics
+        window.onerror = function(message, source, lineno, colno, error) {
+            alert("❌ Erro de Script Detectado:\n" + message + "\nArquivo: " + source + "\nLinha: " + lineno);
+            return false;
+        };
+
         // Safe Lucide mock if CDN failed to load
         if (typeof lucide === 'undefined') {
             window.lucide = {
