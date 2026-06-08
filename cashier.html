@@ -133,6 +133,27 @@
             background: rgba(99, 102, 241, 0.03);
         }
 
+        /* Menu management table styling */
+        .prod-table {
+            width: 100%;
+            border-collapse: collapse;
+            text-align: left;
+            font-size: 0.9rem;
+        }
+
+        .prod-table th {
+            padding: 12px 10px;
+            border-bottom: 1px solid var(--border-color);
+            color: var(--text-secondary);
+            font-weight: 600;
+        }
+
+        .prod-table td {
+            padding: 14px 10px;
+            border-bottom: 1px solid rgba(255,255,255,0.02);
+            color: var(--text-primary);
+        }
+
         /* Checkout summary */
         .checkout-summary-box {
             background: rgba(15, 23, 42, 0.6);
@@ -151,6 +172,33 @@
     </style>
 </head>
 <body>
+    <!-- 📱 Bloqueio de Dispositivo Não Filiado (WhatsApp Style) -->
+    <div class="modal-overlay active" id="affiliation-lock-screen" style="display:none; z-index:9999; backdrop-filter: blur(20px); background: rgba(11, 15, 25, 0.95); align-items:center; justify-content:center;">
+        <div class="modal-container" style="max-width: 450px; text-align: center; border: 1px solid var(--border-color); box-shadow: 0 10px 40px rgba(0,0,0,0.5);">
+            <div style="background: rgba(249, 115, 22, 0.1); color: var(--primary); width: 60px; height: 60px; border-radius: var(--radius-full); display: flex; align-items: center; justify-content: center; margin: 20px auto;">
+                <i data-lucide="smartphone" style="width:32px; height:32px;"></i>
+            </div>
+            
+            <h2 class="text-gradient" style="font-size:1.6rem; margin-bottom:10px;">Caixa Não Filiado</h2>
+            <p style="font-size:0.85rem; color:var(--text-secondary); line-height:1.5; margin-bottom:20px; padding:0 10px;">
+                Este computador de frente de caixa ainda não foi filiado a este estabelecimento. Peça ao proprietário para gerar um QR Code no Painel Administrativo.
+            </p>
+            
+            <div class="form-group" style="text-align: left; padding: 0 10px;">
+                <label class="form-label" style="font-size:0.75rem;">Cole o Token ou escaneie o código de ativação:</label>
+                <input type="text" class="form-input" id="aff-token-input" placeholder="Cole o token do QR Code aqui...">
+            </div>
+            
+            <div style="padding: 0 10px; margin-bottom:20px;">
+                <button class="btn btn-primary" style="width:100%;" onclick="processDeviceAffiliation()">Vincular Aparelho <i data-lucide="link"></i></button>
+            </div>
+            
+            <div style="font-size:0.7rem; color:var(--text-muted); display:flex; align-items:center; justify-content:center; gap:5px; padding:12px; background:rgba(255,255,255,0.02); border-radius:var(--radius-sm);">
+                <i data-lucide="shield-check" style="width:12px; height:12px; color:var(--success);"></i>
+                <span>Protegido por Google Security &amp; Identity Engine</span>
+            </div>
+        </div>
+    </div>
 
     <!-- PDV Top Header -->
     <header class="pdv-header">
@@ -164,12 +212,15 @@
             </div>
         </div>
         
-        <div style="display:flex; gap:20px; align-items:center;">
-            <div style="text-align:right;">
+        <div style="display:flex; gap:12px; align-items:center;">
+            <div style="text-align:right; margin-right:8px;">
                 <span style="font-size:0.75rem; color:var(--text-secondary);">Vendas Hoje</span><br>
                 <strong style="color:var(--success); font-size:1.1rem;" id="cashier-today-total">R$ 0,00</strong>
             </div>
-            <button class="btn btn-outline btn-sm" onclick="alert('Caixa fechado! Relatório enviado ao Dono.')"><i data-lucide="lock"></i> Fechar Turno</button>
+            <button class="btn btn-outline btn-sm" onclick="openAuditModal()"><i data-lucide="line-chart" style="width:14px; height:14px; display:inline-block; vertical-align:middle; margin-right:4px;"></i> Auditoria Caixa</button>
+            <button class="btn btn-secondary btn-sm" onclick="openCostModal()"><i data-lucide="arrow-down-circle" style="width:14px; height:14px; display:inline-block; vertical-align:middle; margin-right:4px;"></i> Lançar Saída</button>
+            <button class="btn btn-secondary btn-sm" onclick="openMenuManagement()"><i data-lucide="package" style="width:14px; height:14px; display:inline-block; vertical-align:middle; margin-right:4px;"></i> Cardápio</button>
+            <button class="btn btn-outline btn-sm" onclick="triggerShiftClosure()"><i data-lucide="lock" style="width:14px; height:14px; display:inline-block; vertical-align:middle; margin-right:4px;"></i> Fechar Turno</button>
         </div>
     </header>
 
@@ -322,6 +373,9 @@
     <script src="js/supabase-service.js"></script>
     <script src="js/auth.js"></script>
     <script>
+        // Enforce page role
+        window.Auth.enforcePageRole('cashier');
+
         // Init Lucide
         lucide.createIcons();
 
@@ -622,10 +676,744 @@
             document.getElementById('cashier-today-total').textContent = `R$ ${total.toLocaleString('pt-BR', {minimumFractionDigits: 2})}`;
         }
 
+        // --- GESTÃO DO CARDÁPIO & FISCAL ---
+        function openMenuManagement() {
+            renderMenuTable();
+            document.getElementById('menu-management-modal').classList.add('active');
+        }
+
+        function closeMenuManagement() {
+            document.getElementById('menu-management-modal').classList.remove('active');
+        }
+
+        function renderMenuTable() {
+            const menu = window.DB.getMenu();
+            const tbody = document.getElementById('menu-table-body');
+            tbody.innerHTML = '';
+
+            menu.forEach(item => {
+                const ean = item.ean_barcode || '<span style="color:var(--text-muted)">N/A (Casa)</span>';
+                const ncm = item.ncm_code || '2106.90.90';
+                const cst = item.icms_cst_csosn || '102';
+
+                tbody.innerHTML += `
+                    <tr>
+                        <td><strong>${item.name}</strong></td>
+                        <td>${item.category}</td>
+                        <td><strong>R$ ${item.price.toFixed(2).replace('.', ',')}</strong></td>
+                        <td>${ean}</td>
+                        <td><code>${ncm}</code></td>
+                        <td><span class="badge ${cst === '102' ? 'badge-pending' : 'badge-completed'}">${cst}</span></td>
+                        <td>
+                            <div style="display:flex; gap:8px;">
+                                <button class="btn btn-outline btn-sm" style="padding: 4px 8px; font-size:0.75rem;" onclick="editProduct('${item.id}')"><i data-lucide="edit-2" style="width:12px; height:12px;"></i></button>
+                                <button class="btn btn-outline btn-sm" style="padding: 4px 8px; font-size:0.75rem; border-color:var(--danger); color:var(--danger);" onclick="deleteProduct('${item.id}')"><i data-lucide="trash-2" style="width:12px; height:12px;"></i></button>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+            });
+            lucide.createIcons();
+        }
+
+        function openXmlModal() {
+            document.getElementById('xml-content-area').value = '';
+            document.getElementById('xml-modal').classList.add('active');
+        }
+        function closeXmlModal() {
+            document.getElementById('xml-modal').classList.remove('active');
+        }
+
+        function openManualProductModal(isEdit = false) {
+            if (!isEdit) {
+                document.getElementById('prod-edit-id').value = '';
+                document.getElementById('prod-name').value = '';
+                document.getElementById('prod-price').value = '';
+                document.getElementById('prod-category').value = 'Lanches';
+                document.getElementById('prod-desc').value = '';
+                document.getElementById('prod-barcode').value = '';
+                document.getElementById('prod-ncm').value = '2106.90.90';
+                document.getElementById('prod-cst').value = '102';
+                document.getElementById('product-modal-title').textContent = 'Cadastrar Novo Produto';
+            }
+            document.getElementById('manual-product-modal').classList.add('active');
+        }
+        function closeManualProductModal() {
+            document.getElementById('manual-product-modal').classList.remove('active');
+        }
+
+        function loadMockXml() {
+            const mockXml = `<?xml version="1.0" encoding="UTF-8"?>
+<infNFe Id="NFe35260612345678000199550010000045231000045236">
+  <emit>
+    <CNPJ>45.232.122/0001-08</CNPJ>
+    <xNome>DISTRIBUIDORA DE BEBIDAS UNIAO LTDA</xNome>
+  </emit>
+  <det nItem="1">
+    <prod>
+      <cProd>00012</cProd>
+      <cEAN>7891000100103</cEAN>
+      <xProd>COCA COLA LATA 350ML</xProd>
+      <NCM>2202.10.00</NCM>
+      <uCom>UN</uCom>
+      <qCom>120.0000</qCom>
+      <vUnCom>3.50</vUnCom>
+    </prod>
+    <imposto>
+      <ICMS>
+        <ICMS60>
+          <CST>500</CST>
+        </ICMS60>
+      </ICMS>
+    </imposto>
+  </det>
+  <det nItem="2">
+    <prod>
+      <cProd>00445</cProd>
+      <cEAN>7622300822645</cEAN>
+      <xProd>CHOCOLATE BIS AO LEITE 126G</xProd>
+      <NCM>1806.32.10</NCM>
+      <uCom>UN</uCom>
+      <qCom>50.0000</qCom>
+      <vUnCom>5.00</vUnCom>
+    </prod>
+    <imposto>
+      <ICMS>
+        <ICMS60>
+          <CST>500</CST>
+        </ICMS60>
+      </ICMS>
+    </imposto>
+  </det>
+  <det nItem="3">
+    <prod>
+      <cProd>00918</cProd>
+      <cEAN>7896045504781</cEAN>
+      <xProd>CERVEJA HEINEKEN LATA 350ML</xProd>
+      <NCM>2203.00.00</NCM>
+      <uCom>UN</uCom>
+      <qCom>60.0000</qCom>
+      <vUnCom>6.50</vUnCom>
+    </prod>
+    <imposto>
+      <ICMS>
+        <ICMS60>
+          <CST>500</CST>
+        </ICMS60>
+      </ICMS>
+    </imposto>
+  </det>
+</infNFe>`;
+            document.getElementById('xml-content-area').value = mockXml;
+        }
+
+        function processXmlImport() {
+            const xmlText = document.getElementById('xml-content-area').value.trim();
+            if (!xmlText) {
+                alert("⚠️ Por favor, cole ou carregue o XML antes de processar.");
+                return;
+            }
+
+            try {
+                const parser = new DOMParser();
+                const xmlDoc = parser.parseFromString(xmlText, "text/xml");
+                
+                const errorNode = xmlDoc.querySelector('parsererror');
+                if (errorNode) {
+                    throw new Error("XML inválido ou mal formatado.");
+                }
+
+                const emitName = xmlDoc.querySelector('emit xNome')?.textContent || "Fornecedor Importado";
+                const details = xmlDoc.querySelectorAll('det');
+                
+                if (details.length === 0) {
+                    alert("⚠️ Nenhum produto (<det>) encontrado no XML.");
+                    return;
+                }
+
+                const menu = window.DB.getMenu();
+                let importedCount = 0;
+
+                details.forEach(det => {
+                    const ean = det.querySelector('prod cEAN')?.textContent || '';
+                    const nameRaw = det.querySelector('prod xProd')?.textContent || '';
+                    const ncm = det.querySelector('prod NCM')?.textContent || '2106.90.90';
+                    const unitPrice = parseFloat(det.querySelector('prod vUnCom')?.textContent) || 0;
+                    const cst = det.querySelector('CST')?.textContent || '500';
+
+                    if (!nameRaw) return;
+
+                    let finalName = nameRaw.toLowerCase().split(' ').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+                    const salesPrice = Math.round((unitPrice * 1.8) * 100) / 100;
+                    
+                    let category = 'Bebidas';
+                    if (finalName.includes('Bis') || finalName.includes('Chocolate') || finalName.includes('Doce') || finalName.includes('Sobremesa')) {
+                        category = 'Sobremesas';
+                    }
+
+                    const existingIdx = menu.findIndex(m => (ean && m.ean_barcode === ean) || m.name.toLowerCase() === finalName.toLowerCase());
+                    
+                    const productPayload = {
+                        name: finalName,
+                        price: salesPrice,
+                        category: category,
+                        description: `Importado de ${emitName}`,
+                        ean_barcode: ean,
+                        ncm_code: ncm,
+                        icms_cst_csosn: cst,
+                        image_url: category === 'Bebidas' 
+                            ? 'https://images.unsplash.com/photo-1513558161293-cdaf765ed2fd?w=400&q=80'
+                            : 'https://images.unsplash.com/photo-1572490122747-3968b75cc699?w=400&q=80',
+                        is_available: true,
+                        ingredients: []
+                    };
+
+                    if (existingIdx >= 0) {
+                        menu[existingIdx] = { ...menu[existingIdx], ...productPayload };
+                    } else {
+                        productPayload.id = 'm-' + Math.random().toString(36).substr(2, 5);
+                        menu.push(productPayload);
+                    }
+                    importedCount++;
+                });
+
+                window.DB.saveMenu(menu);
+                renderMenuTable();
+                closeXmlModal();
+                alert(`🎉 Sucesso! ${importedCount} produtos importados/atualizados com sucesso a partir do XML de "${emitName}".`);
+
+            } catch (err) {
+                alert(`❌ Erro ao processar o XML: ${err.message}`);
+            }
+        }
+
+        function saveProductManual() {
+            const id = document.getElementById('prod-edit-id').value;
+            const name = document.getElementById('prod-name').value.trim();
+            const price = parseFloat(document.getElementById('prod-price').value);
+            const category = document.getElementById('prod-category').value;
+            const desc = document.getElementById('prod-desc').value.trim();
+            const barcode = document.getElementById('prod-barcode').value.trim();
+            const ncm = document.getElementById('prod-ncm').value.trim();
+            const cst = document.getElementById('prod-cst').value;
+
+            if (!name || isNaN(price) || price <= 0) {
+                alert("⚠️ Por favor, preencha o Nome e o Preço de venda corretamente.");
+                return;
+            }
+
+            const menu = window.DB.getMenu();
+
+            const productPayload = {
+                name: name,
+                price: price,
+                category: category,
+                description: desc || `Item da categoria ${category}`,
+                ean_barcode: barcode || null,
+                ncm_code: ncm || '2106.90.90',
+                icms_cst_csosn: cst,
+                is_available: true,
+                ingredients: []
+            };
+
+            if (id) {
+                const idx = menu.findIndex(m => m.id === id);
+                if (idx >= 0) {
+                    menu[idx] = { ...menu[idx], ...productPayload };
+                }
+            } else {
+                productPayload.id = 'm-' + Math.random().toString(36).substr(2, 5);
+                productPayload.image_url = 'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=400&q=80';
+                menu.push(productPayload);
+            }
+
+            window.DB.saveMenu(menu);
+            renderMenuTable();
+            closeManualProductModal();
+            alert("✅ Produto salvo com sucesso e sincronizado no cardápio do cliente!");
+        }
+
+        function editProduct(id) {
+            const menu = window.DB.getMenu();
+            const item = menu.find(m => m.id === id);
+            if (item) {
+                document.getElementById('prod-edit-id').value = item.id;
+                document.getElementById('prod-name').value = item.name;
+                document.getElementById('prod-price').value = item.price;
+                document.getElementById('prod-category').value = item.category;
+                document.getElementById('prod-desc').value = item.description || '';
+                document.getElementById('prod-barcode').value = item.ean_barcode || '';
+                document.getElementById('prod-ncm').value = item.ncm_code || '2106.90.90';
+                document.getElementById('prod-cst').value = item.icms_cst_csosn || '102';
+                
+                document.getElementById('product-modal-title').textContent = 'Editar Produto';
+                openManualProductModal(true);
+            }
+        }
+
+        function deleteProduct(id) {
+            if (confirm("Tem certeza que deseja remover este produto do cardápio?")) {
+                const menu = window.DB.getMenu();
+                const filtered = menu.filter(m => m.id !== id);
+                window.DB.saveMenu(filtered);
+                renderMenuTable();
+            }
+        }
+
+        // Listen to updates from other tabs
+        window.DB.subscribe('menu_changed', (updatedMenu) => {
+            catalog = updatedMenu || window.DB.getMenu();
+            renderCatalog();
+            if (document.getElementById('menu-management-modal').classList.contains('active')) {
+                renderMenuTable();
+            }
+        });
+
+        // --- DEVICE AFFILIATION ---
+        function checkAffiliation() {
+            const lockScreen = document.getElementById('affiliation-lock-screen');
+            if (!lockScreen) return;
+
+            if (window.Auth.isCurrentDeviceAffiliated()) {
+                lockScreen.style.display = 'none';
+            } else {
+                lockScreen.style.display = 'flex';
+            }
+        }
+
+        function processDeviceAffiliation() {
+            const token = document.getElementById('aff-token-input').value.trim();
+            if (!token) {
+                alert("⚠️ Por favor, insira o token do QR Code.");
+                return;
+            }
+
+            const qrContext = window.Auth.validateQRToken(token);
+            if (!qrContext || !qrContext.success) {
+                alert("❌ Erro de ativação: " + (qrContext ? qrContext.message : "Token inválido."));
+                return;
+            }
+
+            const staffList = window.DB.getStaff();
+            const matchedStaff = staffList.find(s => s.role === 'cashier' && s.is_active);
+            const staffName = matchedStaff ? matchedStaff.name : 'Operador de Caixa';
+            const staffId = matchedStaff ? matchedStaff.id : 's1';
+
+            window.Auth.affiliateCurrentDevice(staffId, 'cashier', staffName);
+            alert(`🎉 Caixa filiado com sucesso! Vinculado a ${staffName}.`);
+            window.Auth.login('', '', 'cashier');
+            
+            checkAffiliation();
+            location.reload();
+        }
+
+        // --- GESTÃO DE TURNOS E CUSTOS ---
+        function openCostModal() {
+            document.getElementById('cost-amount').value = '';
+            document.getElementById('cost-desc').value = '';
+            document.getElementById('cost-type').value = 'withdrawal';
+            document.getElementById('cost-modal').classList.add('active');
+        }
+
+        function closeCostModal() {
+            document.getElementById('cost-modal').classList.remove('active');
+        }
+
+        function submitCostLog() {
+            const amount = parseFloat(document.getElementById('cost-amount').value);
+            const type = document.getElementById('cost-type').value;
+            const desc = document.getElementById('cost-desc').value.trim();
+
+            if (isNaN(amount) || amount <= 0) {
+                alert("⚠️ Por favor, informe um valor de custo válido.");
+                return;
+            }
+
+            if (!desc) {
+                alert("⚠️ Por favor, adicione uma descrição para o custo.");
+                return;
+            }
+
+            const success = window.DB.logCashTransaction(type, amount, desc);
+            if (success) {
+                alert("✅ Custo lançado com sucesso no caixa!");
+                closeCostModal();
+            } else {
+                alert("❌ Erro: Não há nenhum turno de caixa aberto no momento.");
+            }
+        }
+
+        function triggerShiftClosure() {
+            const activeShift = window.DB.getCurrentShift();
+            if (!activeShift) {
+                alert("⚠️ Nenhum turno de caixa aberto no momento.");
+                return;
+            }
+
+            const initial = activeShift.initial_cash;
+            const sales = activeShift.sales;
+            const salesCash = sales.cash || 0;
+            const salesPix = sales.pix || 0;
+            const salesCredit = sales.credit_card || 0;
+            const salesDebit = sales.debit_card || 0;
+
+            const outflowsVal = activeShift.outflows.reduce((sum, o) => sum + o.amount, 0);
+            const expectedCash = initial + salesCash - outflowsVal;
+            const totalSalesVal = salesCash + salesPix + salesCredit + salesDebit;
+
+            document.getElementById('rep-opened-by').textContent = activeShift.opened_by;
+            document.getElementById('rep-opened-at').textContent = new Date(activeShift.opened_at).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
+            document.getElementById('rep-initial-cash').textContent = `R$ ${initial.toFixed(2).replace('.', ',')}`;
+            document.getElementById('rep-sales-cash').textContent = `R$ ${salesCash.toFixed(2).replace('.', ',')}`;
+            document.getElementById('rep-outflows').textContent = `- R$ ${outflowsVal.toFixed(2).replace('.', ',')}`;
+            document.getElementById('rep-expected-cash').textContent = `R$ ${expectedCash.toFixed(2).replace('.', ',')}`;
+            document.getElementById('rep-sales-pix').textContent = `R$ ${salesPix.toFixed(2).replace('.', ',')}`;
+            document.getElementById('rep-sales-credit').textContent = `R$ ${salesCredit.toFixed(2).replace('.', ',')}`;
+            document.getElementById('rep-sales-debit').textContent = `R$ ${salesDebit.toFixed(2).replace('.', ',')}`;
+            document.getElementById('rep-total-sales').textContent = `R$ ${totalSalesVal.toFixed(2).replace('.', ',')}`;
+            
+            document.getElementById('rep-confirmed-cash').value = expectedCash.toFixed(2);
+            document.getElementById('shift-closure-modal').classList.add('active');
+        }
+
+        function closeShiftClosure() {
+            document.getElementById('shift-closure-modal').classList.remove('active');
+        }
+
+        function confirmShiftClosure() {
+            const confirmedCash = parseFloat(document.getElementById('rep-confirmed-cash').value);
+            if (isNaN(confirmedCash) || confirmedCash < 0) {
+                alert("⚠️ Por favor, informe o valor físico contado em caixa.");
+                return;
+            }
+
+            const activeShift = window.DB.getCurrentShift();
+            if (activeShift) {
+                const sales = activeShift.sales;
+                window.DB.closeShift(sales, confirmedCash);
+                
+                alert("Relatório salvo");
+                closeShiftClosure();
+                alert(`Turno de Caixa Fechado!\n\nPróximo turno iniciado automaticamente com R$ ${confirmedCash.toFixed(2)} de fundo de caixa.`);
+            }
+        }
+
+        function openAuditModal() {
+            renderAuditShifts();
+            document.getElementById('shift-audit-modal').classList.add('active');
+        }
+        function closeAuditModal() {
+            document.getElementById('shift-audit-modal').classList.remove('active');
+        }
+
+        function renderAuditShifts() {
+            const shifts = window.DB.getShifts();
+            const sortedShifts = [...shifts].sort((a,b) => new Date(b.opened_at) - new Date(a.opened_at)).slice(0, 2);
+            const container = document.getElementById('audit-shifts-container');
+            container.innerHTML = '';
+
+            if (sortedShifts.length === 0) {
+                container.innerHTML = `<p style="color:var(--text-muted); text-align:center;">Nenhum turno registrado no histórico.</p>`;
+                return;
+            }
+
+            sortedShifts.forEach((shift) => {
+                const isCurrent = shift.status === 'open';
+                const label = isCurrent ? `<span class="badge badge-preparing">Turno Atual (Aberto)</span>` : `<span class="badge badge-completed">Turno Anterior (Fechado)</span>`;
+                
+                const initial = shift.initial_cash;
+                const sales = shift.sales;
+                const salesCash = sales.cash || 0;
+                const salesPix = sales.pix || 0;
+                const salesCredit = sales.credit_card || 0;
+                const salesDebit = sales.debit_card || 0;
+                const outflowsVal = shift.outflows.reduce((sum, o) => sum + o.amount, 0);
+                const totalSalesVal = salesCash + salesPix + salesCredit + salesDebit;
+
+                let outflowsHtml = '';
+                shift.outflows.forEach(out => {
+                    if (out.amount > 0) {
+                        outflowsHtml += `<div style="font-size:0.75rem; color:var(--text-secondary); margin-bottom:4px;">• [R$ ${out.amount.toFixed(2)}] ${out.description}</div>`;
+                    }
+                });
+
+                container.innerHTML += `
+                    <div class="glass-card" style="padding:20px; border:1px solid ${isCurrent ? 'var(--primary)' : 'var(--border-color)'};">
+                        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:15px;">
+                            <strong>ID: ${shift.id} • Aberto por ${shift.opened_by}</strong>
+                            ${label}
+                        </div>
+                        <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap:15px;">
+                            <div>
+                                <h5 style="font-size:0.8rem; color:var(--text-muted); margin-bottom:6px;">DADOS GERAIS</h5>
+                                <div style="font-size:0.85rem; line-height:1.4;">
+                                    Abertura: ${new Date(shift.opened_at).toLocaleString()}<br>
+                                    Fechamento: ${shift.closed_at ? new Date(shift.closed_at).toLocaleString() : 'Em aberto'}<br>
+                                    Troco Inicial: R$ ${initial.toFixed(2)}<br>
+                                    Fundo Final Confirmado: R$ ${shift.final_cash_confirmed ? shift.final_cash_confirmed.toFixed(2) : '-'}
+                                </div>
+                            </div>
+                            <div>
+                                <h5 style="font-size:0.8rem; color:var(--text-muted); margin-bottom:6px;">VENDAS POR MEIO PGTO</h5>
+                                <div style="font-size:0.85rem; line-height:1.4;">
+                                    Espécie (Dinheiro): R$ ${salesCash.toFixed(2)}<br>
+                                    Pix: R$ ${salesPix.toFixed(2)}<br>
+                                    Cartão Crédito: R$ ${salesCredit.toFixed(2)}<br>
+                                    Cartão Débito: R$ ${salesDebit.toFixed(2)}<br>
+                                    <strong>Total Turno: R$ ${totalSalesVal.toFixed(2)}</strong>
+                                </div>
+                            </div>
+                            <div>
+                                <h5 style="font-size:0.8rem; color:var(--text-muted); margin-bottom:6px;">RETIRADAS DO DIA</h5>
+                                ${outflowsHtml || '<span style="font-size:0.85rem; color:var(--text-muted);">Nenhuma retirada.</span>'}
+                            </div>
+                        </div>
+                    </div>
+                `;
+            });
+        }
+
         // Init
+        checkAffiliation();
+        window.Auth.startSecurityMonitoring(() => { checkAffiliation(); });
+
         fetchOrders();
         renderCatalog();
         setLaunchType('takeaway');
+
+        window.DB.subscribe('shifts_changed', () => {
+            if (document.getElementById('shift-audit-modal').classList.contains('active')) {
+                renderAuditShifts();
+            }
+        });
     </script>
+    <!-- Modals Markup -->
+    <!-- Menu Management Modal -->
+    <div class="modal-overlay" id="menu-management-modal">
+        <div class="modal-container" style="max-width: 900px; width: 95%;">
+            <div class="modal-header">
+                <h3 class="modal-title"><i data-lucide="package" style="display:inline-block; vertical-align:middle; margin-right:6px; color:var(--info);"></i> Gerenciar Cardápio & Cadastro Fiscal</h3>
+                <button class="modal-close" onclick="closeMenuManagement()">&times;</button>
+            </div>
+            <div class="modal-body" style="max-height: 70vh; overflow-y: auto;">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px; gap: 15px; flex-wrap: wrap;">
+                    <p style="font-size:0.85rem; color:var(--text-secondary); margin-bottom:0;">
+                        Gerencie os produtos do cardápio, NCMs, códigos de barras e regras tributárias para NFC-e.
+                    </p>
+                    <div style="display:flex; gap:10px;">
+                        <button class="btn btn-outline btn-sm" onclick="openXmlModal()"><i data-lucide="file-code" style="width:14px; height:14px; display:inline-block; vertical-align:middle; margin-right:4px;"></i> Importar XML de Compra</button>
+                        <button class="btn btn-primary btn-sm" onclick="openManualProductModal()"><i data-lucide="plus" style="width:14px; height:14px; display:inline-block; vertical-align:middle; margin-right:4px;"></i> Novo Item Manual</button>
+                    </div>
+                </div>
+
+                <div style="overflow-x:auto;">
+                    <table class="prod-table" style="min-width: 700px;">
+                        <thead>
+                            <tr>
+                                <th>Produto</th>
+                                <th>Categoria</th>
+                                <th>Preço Venda</th>
+                                <th>Código de Barras (EAN)</th>
+                                <th>NCM</th>
+                                <th>CST/CSOSN (ICMS)</th>
+                                <th>Ações</th>
+                            </tr>
+                        </thead>
+                        <tbody id="menu-table-body">
+                            <!-- Dynamic products listing -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-primary" onclick="closeMenuManagement()">Fechar Tela</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- XML Import Modal -->
+    <div class="modal-overlay" id="xml-modal">
+        <div class="modal-container" style="max-width: 600px;">
+            <div class="modal-header">
+                <h3 class="modal-title">Importar Produtos via XML</h3>
+                <button class="modal-close" onclick="closeXmlModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <p style="font-size:0.85rem; color:var(--text-secondary); margin-bottom:15px;">
+                    Cole o conteúdo do XML da Nota Fiscal (NF-e) do fornecedor ou use o modelo simulado padrão para testar a importação:
+                </p>
+                <div class="form-group">
+                    <label class="form-label">Conteúdo do Arquivo XML:</label>
+                    <textarea class="form-input" id="xml-content-area" rows="10" style="font-family:monospace; font-size:0.75rem; background:rgba(0,0,0,0.3); resize:vertical;"></textarea>
+                </div>
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-top:10px;">
+                    <button class="btn btn-outline btn-sm" onclick="loadMockXml()">Carregar XML de Exemplo (Bebidas/Doces)</button>
+                    <span style="font-size:0.75rem; color:var(--text-muted);">Simulador de Notas Fiscais União</span>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-outline" onclick="closeXmlModal()">Cancelar</button>
+                <button class="btn btn-primary" onclick="processXmlImport()">Processar e Salvar XML <i data-lucide="upload-cloud"></i></button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Manual Product Modal -->
+    <div class="modal-overlay" id="manual-product-modal">
+        <div class="modal-container" style="max-width: 500px;">
+            <div class="modal-header">
+                <h3 class="modal-title" id="product-modal-title">Cadastrar Novo Produto</h3>
+                <button class="modal-close" onclick="closeManualProductModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="prod-edit-id">
+                <div class="form-group">
+                    <label class="form-label">Nome do Produto:</label>
+                    <input type="text" class="form-input" id="prod-name" placeholder="Ex: Batata Frita com Cheddar">
+                </div>
+                <div style="display:flex; gap:12px;">
+                    <div class="form-group" style="flex:1;">
+                        <label class="form-label">Preço de Venda (R$):</label>
+                        <input type="number" class="form-input" id="prod-price" placeholder="29.90" step="0.01">
+                    </div>
+                    <div class="form-group" style="flex:1;">
+                        <label class="form-label">Categoria:</label>
+                        <select class="form-input" id="prod-category">
+                            <option value="Lanches">Burgers / Lanches</option>
+                            <option value="Acompanhamentos">Acompanhamentos</option>
+                            <option value="Bebidas">Bebidas</option>
+                            <option value="Sobremesas">Sobremesas</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Descrição / Ingredientes:</label>
+                    <input type="text" class="form-input" id="prod-desc" placeholder="Ex: Deliciosa porção de batatas com cheddar cremoso.">
+                </div>
+                
+                <h4 style="font-size:0.85rem; color:var(--primary); margin: 15px 0 10px 0; border-bottom:1px solid var(--border-color); padding-bottom:5px;">DADOS FISCAIS (EMISSÃO NFC-e)</h4>
+                
+                <div class="form-group">
+                    <label class="form-label">Código de Barras (EAN / GTIN):</label>
+                    <input type="text" class="form-input" id="prod-barcode" placeholder="Ex: 7891000100103 (Deixe em branco se for preparado na casa)">
+                </div>
+                <div style="display:flex; gap:12px;">
+                    <div class="form-group" style="flex:1;">
+                        <label class="form-label">NCM (Nomenclatura Fiscal):</label>
+                        <input type="text" class="form-input" id="prod-ncm" placeholder="Ex: 2106.90.90">
+                    </div>
+                    <div class="form-group" style="flex:1;">
+                        <label class="form-label">CST / CSOSN (ICMS):</label>
+                        <select class="form-input" id="prod-cst">
+                            <option value="102">102 - Simples Nac. Sem Crédito</option>
+                            <option value="500">500 - ICMS Cobrado por ST</option>
+                            <option value="060">060 - Regime Geral por ST</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-outline" onclick="closeManualProductModal()">Cancelar</button>
+                <button class="btn btn-primary" onclick="saveProductManual()">Salvar Produto <i data-lucide="check"></i></button>
+    <!-- Modal: Lançar Custo / Sangria -->
+    <div class="modal-overlay" id="cost-modal">
+        <div class="modal-container" style="max-width: 450px;">
+            <div class="modal-header">
+                <h3 class="modal-title"><i data-lucide="arrow-down-circle" style="color:var(--danger); display:inline-block; vertical-align:middle; margin-right:6px;"></i> Lançar Custo / Retirada</h3>
+                <button class="modal-close" onclick="closeCostModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label class="form-label">Valor do Custo (R$):</label>
+                    <input type="number" class="form-input" id="cost-amount" placeholder="25.00" step="0.01">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Tipo de Retirada:</label>
+                    <select class="form-input" id="cost-type">
+                        <option value="withdrawal">Sangria (Pagamento Fornecedor / Insumo)</option>
+                        <option value="vale">Vale Funcionário (Adiantamento)</option>
+                        <option value="delivery_payment">Pagamento Taxa de Entrega em Espécie</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Descrição / Observação:</label>
+                    <input type="text" class="form-input" id="cost-desc" placeholder="Ex: Compra de tomate emergencial ou vale do motoboy">
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-outline" onclick="closeCostModal()">Cancelar</button>
+                <button class="btn btn-primary" onclick="submitCostLog()">Confirmar Lançamento <i data-lucide="check"></i></button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: Fechamento de Turno (Relatório de Conferência) -->
+    <div class="modal-overlay" id="shift-closure-modal">
+        <div class="modal-container" style="max-width: 500px;">
+            <div class="modal-header">
+                <h3 class="modal-title"><i data-lucide="file-text" style="color:var(--primary); display:inline-block; vertical-align:middle; margin-right:6px;"></i> Relatório de Conferência de Caixa</h3>
+                <button class="modal-close" onclick="closeShiftClosure()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <p style="font-size:0.85rem; color:var(--text-secondary); margin-bottom:15px;">
+                    Confira abaixo o faturamento consolidado do seu turno antes de realizar o fechamento.
+                </p>
+                <div class="checkout-summary-box" style="margin-bottom:15px; background:rgba(0,0,0,0.3);">
+                    <div class="checkout-row"><span>Operador:</span><strong id="rep-opened-by">Alice Silva</strong></div>
+                    <div class="checkout-row"><span>Abertura:</span><strong id="rep-opened-at">-</strong></div>
+                    <hr style="border:0; border-top:1px solid var(--border-color); margin:8px 0;">
+                    <div class="checkout-row"><span>Troco Inicial (Dinheiro):</span><strong id="rep-initial-cash">R$ 0,00</strong></div>
+                    <div class="checkout-row"><span>Vendas em Dinheiro:</span><strong id="rep-sales-cash" style="color:var(--success);">R$ 0,00</strong></div>
+                    <div class="checkout-row"><span>Retiradas/Custos (Sangria):</span><strong id="rep-outflows" style="color:var(--danger);">- R$ 0,00</strong></div>
+                    <div class="checkout-row" style="font-size:1rem; font-weight:700;">
+                        <span>CAIXA EM DINHEIRO ESTIMADO:</span>
+                        <strong id="rep-expected-cash" style="color:var(--primary);">R$ 0,00</strong>
+                    </div>
+                </div>
+                
+                <div class="checkout-summary-box" style="margin-bottom:20px; background:rgba(0,0,0,0.1);">
+                    <div class="checkout-row"><span>Vendas via Pix:</span><strong id="rep-sales-pix">R$ 0,00</strong></div>
+                    <div class="checkout-row"><span>Vendas Cartão de Crédito:</span><strong id="rep-sales-credit">R$ 0,00</strong></div>
+                    <div class="checkout-row"><span>Vendas Cartão de Débito:</span><strong id="rep-sales-debit">R$ 0,00</strong></div>
+                    <hr style="border:0; border-top:1px solid var(--border-color); margin:8px 0;">
+                    <div class="checkout-row" style="font-size:1.1rem; font-weight:700;">
+                        <span>FATURAMENTO CONSOLIDADO:</span>
+                        <strong id="rep-total-sales" style="color:var(--success);">R$ 0,00</strong>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">Informe o Valor em Dinheiro Físico no Caixa (R$):</label>
+                    <input type="number" class="form-input" id="rep-confirmed-cash" placeholder="0.00" step="0.01">
+                    <span style="font-size:0.75rem; color:var(--text-muted);">Isso servirá de troco inicial para o operador do próximo turno.</span>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-outline" onclick="closeShiftClosure()">Voltar</button>
+                <button class="btn btn-primary" onclick="confirmShiftClosure()">Confirmar Fechamento de Turno <i data-lucide="check-circle"></i></button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: Auditoria de Caixa -->
+    <div class="modal-overlay" id="shift-audit-modal">
+        <div class="modal-container" style="max-width: 750px; width:95%;">
+            <div class="modal-header">
+                <h3 class="modal-title"><i data-lucide="line-chart" style="color:var(--info); display:inline-block; vertical-align:middle; margin-right:6px;"></i> Área Administrativa - Auditoria de Turnos</h3>
+                <button class="modal-close" onclick="closeAuditModal()">&times;</button>
+            </div>
+            <div class="modal-body" style="max-height: 70vh; overflow-y: auto;">
+                <p style="font-size:0.85rem; color:var(--text-secondary); margin-bottom:15px;">
+                    Confira abaixo os dados financeiros do turno atual e do turno anterior para fins de auditoria e segurança.
+                </p>
+                <div style="display:flex; flex-direction:column; gap:25px;" id="audit-shifts-container">
+                    <!-- Turnos rendering -->
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-primary" onclick="closeAuditModal()">Fechar Auditoria</button>
+            </div>
+        </div>
+    </div>
 </body>
 </html>

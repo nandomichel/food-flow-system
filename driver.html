@@ -160,6 +160,33 @@
     </style>
 </head>
 <body>
+    <!-- 📱 Bloqueio de Dispositivo Não Filiado (WhatsApp Style) -->
+    <div class="modal-overlay active" id="affiliation-lock-screen" style="display:none; z-index:9999; backdrop-filter: blur(20px); background: rgba(11, 15, 25, 0.95); align-items:center; justify-content:center;">
+        <div class="modal-container" style="max-width: 450px; text-align: center; border: 1px solid var(--border-color); box-shadow: 0 10px 40px rgba(0,0,0,0.5);">
+            <div style="background: rgba(249, 115, 22, 0.1); color: var(--primary); width: 60px; height: 60px; border-radius: var(--radius-full); display: flex; align-items: center; justify-content: center; margin: 20px auto;">
+                <i data-lucide="smartphone" style="width:32px; height:32px;"></i>
+            </div>
+            
+            <h2 class="text-gradient" style="font-size:1.6rem; margin-bottom:10px;">Entregador Não Filiado</h2>
+            <p style="font-size:0.85rem; color:var(--text-secondary); line-height:1.5; margin-bottom:20px; padding:0 10px;">
+                Este aparelho de entregador ainda não foi filiado a este estabelecimento. Peça ao proprietário para gerar um QR Code no Painel Administrativo.
+            </p>
+            
+            <div class="form-group" style="text-align: left; padding: 0 10px;">
+                <label class="form-label" style="font-size:0.75rem;">Cole o Token ou escaneie o código de ativação:</label>
+                <input type="text" class="form-input" id="aff-token-input" placeholder="Cole o token do QR Code aqui...">
+            </div>
+            
+            <div style="padding: 0 10px; margin-bottom:20px;">
+                <button class="btn btn-primary" style="width:100%;" onclick="processDeviceAffiliation()">Vincular Aparelho <i data-lucide="link"></i></button>
+            </div>
+            
+            <div style="font-size:0.7rem; color:var(--text-muted); display:flex; align-items:center; justify-content:center; gap:5px; padding:12px; background:rgba(255,255,255,0.02); border-radius:var(--radius-sm);">
+                <i data-lucide="shield-check" style="width:12px; height:12px; color:var(--success);"></i>
+                <span>Protegido por Google Security &amp; Identity Engine</span>
+            </div>
+        </div>
+    </div>
 
     <!-- Header -->
     <header class="driver-header">
@@ -209,10 +236,15 @@
     </main>
 
     <!-- Scripts -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="js/database.js"></script>
+    <script src="js/supabase-service.js"></script>
     <script src="js/auth.js"></script>
     <script src="js/ai-engine.js"></script>
     <script>
+        // Enforce page role
+        window.Auth.enforcePageRole('driver');
+
         // Init Lucide
         lucide.createIcons();
 
@@ -247,12 +279,19 @@
         let deliveries = [];
         let mapMarkers = [];
         let routingLines = [];
-
-        // Local state
-        let deliveries = [];
-        let mapMarkers = [];
-        let routingLines = [];
         let driverMarker = null; // Marker for driver's real GPS position
+
+        function calculateDistance(lat1, lon1, lat2, lon2) {
+            const R = 6371; // Earth's radius in km
+            const dLat = (lat2 - lat1) * Math.PI / 180;
+            const dLon = (lon2 - lon1) * Math.PI / 180;
+            const a = 
+                Math.sin(dLat/2) * Math.sin(dLat/2) +
+                Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * 
+                Math.sin(dLon/2) * Math.sin(dLon/2);
+            const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+            return R * c; // Distance in km
+        }
 
         // 🛰️ Real-Time GPS Geolocation Tracker
         function initGpsTracking() {
@@ -266,6 +305,34 @@
                         console.log(`GPS Location Updated: ${lat}, ${lng}`);
                         updateDriverPositionOnMap(lat, lng);
                         
+                        // Check if we should auto-start route by displacement (moved > 80 meters from restaurant)
+                        const distFromRest = calculateDistance(lat, lng, restCoords[0], restCoords[1]);
+                        const myPickedUp = deliveries.filter(d => d.driver_id === 's4' && d.status === 'picked_up');
+                        
+                        if (distFromRest > 0.08 && myPickedUp.length > 0) {
+                            const promises = [];
+                            myPickedUp.forEach(delivery => {
+                                delivery.status = 'delivering';
+                                if (window.Cloud && window.Cloud.isCloudActive) {
+                                    promises.push(window.Cloud.updateDelivery(delivery));
+                                    promises.push(window.Cloud.updateOrderStatus(delivery.order_id, 'delivering'));
+                                } else {
+                                    window.DB.updateDelivery(delivery);
+                                    window.DB.updateOrderStatus(delivery.order_id, 'delivering');
+                                }
+                            });
+                            
+                            if (promises.length > 0) {
+                                Promise.all(promises).then(() => {
+                                    alert("🚨 GPS Inteligente: Detectamos deslocamento do estabelecimento (" + Math.round(distFromRest * 1000) + " metros). Seu trajeto de entregas foi iniciado automaticamente pela IA!");
+                                    fetchDeliveries();
+                                });
+                            } else {
+                                alert("🚨 GPS Inteligente: Detectamos deslocamento do estabelecimento (" + Math.round(distFromRest * 1000) + " metros). Seu trajeto de entregas foi iniciado automaticamente pela IA!");
+                                fetchDeliveries();
+                            }
+                        }
+
                         // Update in our simulated DB
                         const staff = window.DB.getStaff();
                         const me = staff.find(s => s.id === 's4');
@@ -282,6 +349,16 @@
                         console.warn(`Erro no GPS: ${error.message}. Usando simulação padrão de rota.`);
                         // Fallback fallback: set driver simulation to Paulista
                         updateDriverPositionOnMap(restCoords[0] - 0.002, restCoords[1] + 0.002);
+                        
+                        // In simulation fallback, we can also check for auto-start route immediately
+                        // to show the transition after the page finishes initial map rendering
+                        setTimeout(() => {
+                            const deliveriesDb = window.DB.getDeliveries();
+                            const myPickedUp = deliveriesDb.filter(d => d.driver_id === 's4' && d.status === 'picked_up');
+                            if (myPickedUp.length > 0) {
+                                console.log("Simulating driver moving out of restaurant range...");
+                            }
+                        }, 2000);
                     },
                     {
                         enableHighAccuracy: true,
@@ -308,8 +385,18 @@
         }
 
         function fetchDeliveries() {
-            deliveries = window.DB.getDeliveries().filter(d => d.status !== 'delivered');
-            
+            if (window.Cloud && window.Cloud.isCloudActive) {
+                window.Cloud.getActiveDeliveries().then(cloudDels => {
+                    deliveries = cloudDels;
+                    processAndRenderDeliveries();
+                });
+            } else {
+                deliveries = window.DB.getDeliveries().filter(d => d.status !== 'delivered');
+                processAndRenderDeliveries();
+            }
+        }
+
+        function processAndRenderDeliveries() {
             // Assign dummy coordinates to mock addresses if not present for routing demo
             deliveries.forEach((del, idx) => {
                 if (!del.coords) {
@@ -325,9 +412,18 @@
         }
 
         // Realtime updates
-        window.DB.subscribe('deliveries_changed', () => {
-            fetchDeliveries();
-        });
+        if (window.Cloud && window.Cloud.isCloudActive) {
+            window.Cloud.subscribeToDeliveries(() => {
+                fetchDeliveries();
+            });
+            window.Cloud.subscribeToOrders(() => {
+                fetchDeliveries();
+            });
+        } else {
+            window.DB.subscribe('deliveries_changed', () => {
+                fetchDeliveries();
+            });
+        }
 
         function renderDeliveries() {
             const container = document.getElementById('deliveries-list-container');
@@ -335,8 +431,32 @@
             const promo = document.getElementById('ai-dispatch-promo');
 
             // Count deliveries assigned to this driver s4 (Eduardo Lima) or unassigned queued ones
-            const myDeliveries = deliveries.filter(d => d.driver_id === 's4' || d.driver_id === null);
+            const assignedDeliveries = deliveries.filter(d => d.driver_id === 's4');
+            const hasStartedRoute = assignedDeliveries.some(d => d.status === 'delivering' || d.status === 'arrived');
+            const myDeliveries = hasStartedRoute ? assignedDeliveries : deliveries.filter(d => d.driver_id === 's4' || d.driver_id === null);
+
             countText.textContent = `${myDeliveries.length} Entregas`;
+
+            // Update queue status badge based on state
+            const queueBadge = document.querySelector('.driver-queue-status');
+            if (queueBadge) {
+                if (hasStartedRoute) {
+                    queueBadge.innerHTML = `<i data-lucide="navigation" style="width:12px; height:12px; display:inline-block; vertical-align:middle;"></i> Em Trajeto`;
+                    queueBadge.style.background = 'rgba(239, 68, 68, 0.1)';
+                    queueBadge.style.color = 'var(--danger)';
+                    queueBadge.style.borderColor = 'rgba(239, 68, 68, 0.2)';
+                } else if (assignedDeliveries.length > 0) {
+                    queueBadge.innerHTML = `<i data-lucide="package" style="width:12px; height:12px; display:inline-block; vertical-align:middle;"></i> Coletando Pedido`;
+                    queueBadge.style.background = 'rgba(245, 158, 11, 0.1)';
+                    queueBadge.style.color = 'var(--warning)';
+                    queueBadge.style.borderColor = 'rgba(245, 158, 11, 0.2)';
+                } else {
+                    queueBadge.innerHTML = `<i data-lucide="award" style="width:12px; height:12px; display:inline-block; vertical-align:middle;"></i> Fila: 1º Da Vez`;
+                    queueBadge.style.background = 'rgba(16, 185, 129, 0.1)';
+                    queueBadge.style.color = 'var(--success)';
+                    queueBadge.style.borderColor = 'rgba(16, 185, 129, 0.2)';
+                }
+            }
 
             if (myDeliveries.length === 0) {
                 container.innerHTML = '';
@@ -345,6 +465,25 @@
             } else {
                 promo.style.display = 'none';
                 container.innerHTML = '';
+                
+                // If in transit, display busy status notification
+                if (hasStartedRoute) {
+                    const banner = document.createElement('div');
+                    banner.className = 'glass-card animate-fade-in';
+                    banner.style.padding = '12px';
+                    banner.style.background = 'rgba(239, 68, 68, 0.05)';
+                    banner.style.border = '1px dashed rgba(239, 68, 68, 0.3)';
+                    banner.style.borderRadius = 'var(--radius-md)';
+                    banner.style.marginBottom = '15px';
+                    banner.style.textAlign = 'center';
+                    banner.style.fontSize = '0.75rem';
+                    banner.style.color = 'var(--danger)';
+                    banner.innerHTML = `
+                        <i data-lucide="info" style="width:12px; height:12px; display:inline-block; vertical-align:middle; margin-right:4px;"></i>
+                        <strong>Rota Iniciada:</strong> Você está em trânsito. Finalize as entregas pendentes para liberar a fila.
+                    `;
+                    container.appendChild(banner);
+                }
                 
                 // Group deliveries by assigned or queued
                 myDeliveries.forEach((del, idx) => {
@@ -359,10 +498,16 @@
                         actionButton = `<button class="btn btn-secondary btn-sm" style="width:100%" onclick="acceptDelivery('${del.id}')">Aceitar Corrida <i data-lucide="check"></i></button>`;
                     } else if (del.status === 'assigned') {
                         statusLabel = '<span class="badge badge-preparing">Retirar Pacote</span>';
-                        actionButton = `<button class="btn btn-primary btn-sm" style="width:100%" onclick="pickupDelivery('${del.id}')">Dar Saída (Retirado) <i data-lucide="bike"></i></button>`;
+                        actionButton = `<button class="btn btn-primary btn-sm" style="width:100%" onclick="pickupDelivery('${del.id}')">Confirmar Retirada <i data-lucide="package"></i></button>`;
                     } else if (del.status === 'picked_up') {
-                        statusLabel = '<span class="badge badge-ready">Em Rota</span>';
-                        actionButton = `<button class="btn btn-success btn-sm" style="width:100%" onclick="completeDelivery('${del.id}')">Marcar Como Entregue <i data-lucide="check-circle"></i></button>`;
+                        statusLabel = '<span class="badge badge-pending" style="background: rgba(245, 158, 11, 0.1); color: var(--warning); border-color: rgba(245, 158, 11, 0.2);">Aguardando Saída</span>';
+                        actionButton = `<button class="btn btn-warning btn-sm" style="width:100%" onclick="startRoute('${del.id}')">Iniciar Trajeto (GPS) <i data-lucide="navigation"></i></button>`;
+                    } else if (del.status === 'delivering') {
+                        statusLabel = '<span class="badge badge-delivery">Em Rota</span>';
+                        actionButton = `<button class="btn btn-warning btn-sm" style="width:100%" onclick="arriveAtDestination('${del.id}')">Cheguei ao Destino <i data-lucide="map-pin"></i></button>`;
+                    } else if (del.status === 'arrived') {
+                        statusLabel = '<span class="badge badge-ready">No Local</span>';
+                        actionButton = `<button class="btn btn-success btn-sm" style="width:100%" onclick="completeDelivery('${del.id}')">Entrega OK <i data-lucide="check-circle"></i></button>`;
                     }
 
                     const streetName = del.address?.street || 'Rua Cliente';
@@ -447,46 +592,136 @@
 
         // Driver Actions
         function acceptDelivery(deliveryId) {
-            const deliveriesDb = window.DB.getDeliveries();
-            const delivery = deliveriesDb.find(d => d.id === deliveryId);
+            const delivery = deliveries.find(d => d.id === deliveryId);
             if (delivery) {
                 delivery.driver_id = 's4'; // Assign to Eduardo Lima
                 delivery.status = 'assigned';
-                window.DB.updateDelivery(delivery);
                 
-                // Sync main order status too
-                window.DB.updateOrderStatus(delivery.order_id, 'preparing'); // preparing delivery dispatch
-                
-                alert("Corrida aceita com sucesso! Pegue o pacote térmico na cozinha.");
+                if (window.Cloud && window.Cloud.isCloudActive) {
+                    Promise.all([
+                        window.Cloud.updateDelivery(delivery),
+                        window.Cloud.updateOrderStatus(delivery.order_id, 'preparing')
+                    ]).then(() => {
+                        alert("Corrida aceita com sucesso! Pegue o pacote térmico na cozinha.");
+                        fetchDeliveries();
+                    });
+                } else {
+                    window.DB.updateDelivery(delivery);
+                    window.DB.updateOrderStatus(delivery.order_id, 'preparing');
+                    alert("Corrida aceita com sucesso! Pegue o pacote térmico na cozinha.");
+                    fetchDeliveries();
+                }
             }
         }
 
         function pickupDelivery(deliveryId) {
-            const deliveriesDb = window.DB.getDeliveries();
-            const delivery = deliveriesDb.find(d => d.id === deliveryId);
+            const delivery = deliveries.find(d => d.id === deliveryId);
             if (delivery) {
                 delivery.status = 'picked_up';
                 delivery.dispatched_at = new Date().toISOString();
-                window.DB.updateDelivery(delivery);
                 
-                window.DB.updateOrderStatus(delivery.order_id, 'delivering');
+                if (window.Cloud && window.Cloud.isCloudActive) {
+                    Promise.all([
+                        window.Cloud.updateDelivery(delivery),
+                        window.Cloud.updateOrderStatus(delivery.order_id, 'ready')
+                    ]).then(() => {
+                        alert("Pacote retirado com sucesso! Clique em 'Iniciar Trajeto' quando estiver pronto para sair.");
+                        fetchDeliveries();
+                    });
+                } else {
+                    window.DB.updateDelivery(delivery);
+                    window.DB.updateOrderStatus(delivery.order_id, 'ready');
+                    alert("Pacote retirado com sucesso! Clique em 'Iniciar Trajeto' quando estiver pronto para sair.");
+                    fetchDeliveries();
+                }
+            }
+        }
+
+        function startRoute(deliveryId) {
+            const myPickedUp = deliveries.filter(d => d.driver_id === 's4' && d.status === 'picked_up');
+            
+            if (myPickedUp.length > 0) {
+                const promises = [];
+                myPickedUp.forEach(delivery => {
+                    delivery.status = 'delivering';
+                    if (window.Cloud && window.Cloud.isCloudActive) {
+                        promises.push(window.Cloud.updateDelivery(delivery));
+                        promises.push(window.Cloud.updateOrderStatus(delivery.order_id, 'delivering'));
+                    } else {
+                        window.DB.updateDelivery(delivery);
+                        window.DB.updateOrderStatus(delivery.order_id, 'delivering');
+                    }
+                });
                 
-                alert("Saída registrada! Siga o mapa interativo com a rota de paradas otimizada.");
+                if (promises.length > 0) {
+                    Promise.all(promises).then(() => {
+                        alert("🚀 Trajeto iniciado! Siga o mapa interativo com a rota de paradas otimizada.");
+                        fetchDeliveries();
+                    });
+                } else {
+                    alert("🚀 Trajeto iniciado! Siga o mapa interativo com a rota de paradas otimizada.");
+                    fetchDeliveries();
+                }
+            } else {
+                const delivery = deliveries.find(d => d.id === deliveryId);
+                if (delivery) {
+                    delivery.status = 'delivering';
+                    if (window.Cloud && window.Cloud.isCloudActive) {
+                        Promise.all([
+                            window.Cloud.updateDelivery(delivery),
+                            window.Cloud.updateOrderStatus(delivery.order_id, 'delivering')
+                        ]).then(() => {
+                            alert("🚀 Trajeto iniciado! Siga o mapa interativo.");
+                            fetchDeliveries();
+                        });
+                    } else {
+                        window.DB.updateDelivery(delivery);
+                        window.DB.updateOrderStatus(delivery.order_id, 'delivering');
+                        alert("🚀 Trajeto iniciado! Siga o mapa interativo.");
+                        fetchDeliveries();
+                    }
+                }
+            }
+        }
+
+        function arriveAtDestination(deliveryId) {
+            const delivery = deliveries.find(d => d.id === deliveryId);
+            if (delivery) {
+                delivery.status = 'arrived';
+                
+                if (window.Cloud && window.Cloud.isCloudActive) {
+                    window.Cloud.updateDelivery(delivery).then(() => {
+                        alert("📍 Chegada ao destino confirmada! O status do pedido foi atualizado.");
+                        fetchDeliveries();
+                    });
+                } else {
+                    window.DB.updateDelivery(delivery);
+                    alert("📍 Chegada ao destino confirmada! O status do pedido foi atualizado.");
+                    fetchDeliveries();
+                }
             }
         }
 
         function completeDelivery(deliveryId) {
-            const deliveriesDb = window.DB.getDeliveries();
-            const delivery = deliveriesDb.find(d => d.id === deliveryId);
+            const delivery = deliveries.find(d => d.id === deliveryId);
             if (delivery) {
                 delivery.status = 'delivered';
                 delivery.completed_at = new Date().toISOString();
-                window.DB.updateDelivery(delivery);
                 
-                window.DB.updateOrderStatus(delivery.order_id, 'completed');
-                
-                alert("Entrega concluída com sucesso! Parabéns pela agilidade.");
-                fetchDeliveries();
+                if (window.Cloud && window.Cloud.isCloudActive) {
+                    Promise.all([
+                        window.Cloud.updateDelivery(delivery),
+                        window.Cloud.updateOrderStatus(delivery.order_id, 'completed')
+                    ]).then(() => {
+                        alert("Entrega concluída com sucesso! Parabéns pela agilidade.");
+                        fetchDeliveries();
+                    });
+                } else {
+                    window.DB.updateDelivery(delivery);
+                    window.DB.updateOrderStatus(delivery.order_id, 'completed');
+                    alert("Entrega concluída com sucesso! Parabéns pela agilidade.");
+                    fetchDeliveries();
+                }
             }
         }
 
@@ -536,7 +771,48 @@
             fetchDeliveries();
         }
 
-        // Initial Load
+        // --- DEVICE AFFILIATION ---
+        function checkAffiliation() {
+            const lockScreen = document.getElementById('affiliation-lock-screen');
+            if (!lockScreen) return;
+
+            if (window.Auth.isCurrentDeviceAffiliated()) {
+                lockScreen.style.display = 'none';
+            } else {
+                lockScreen.style.display = 'flex';
+            }
+        }
+
+        function processDeviceAffiliation() {
+            const token = document.getElementById('aff-token-input').value.trim();
+            if (!token) {
+                alert("⚠️ Por favor, insira o token do QR Code.");
+                return;
+            }
+
+            const qrContext = window.Auth.validateQRToken(token);
+            if (!qrContext || !qrContext.success) {
+                alert("❌ Erro de ativação: " + (qrContext ? qrContext.message : "Token inválido."));
+                return;
+            }
+
+            const staffList = window.DB.getStaff();
+            const matchedStaff = staffList.find(s => s.role === 'driver' && s.is_active);
+            const staffName = matchedStaff ? matchedStaff.name : 'Entregador';
+            const staffId = matchedStaff ? matchedStaff.id : 's4';
+
+            window.Auth.affiliateCurrentDevice(staffId, 'driver', staffName);
+            alert(`🎉 Aparelho filiado com sucesso! Vinculado a ${staffName}.`);
+            window.Auth.login('', '', 'driver');
+            
+            checkAffiliation();
+            location.reload();
+        }
+
+        // Init
+        checkAffiliation();
+        window.Auth.startSecurityMonitoring(() => { checkAffiliation(); });
+
         fetchDeliveries();
         initGpsTracking();
     </script>

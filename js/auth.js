@@ -5,6 +5,56 @@
 class AuthManager {
     constructor() {
         this.sessionKey = 'ff_current_session';
+        this.initDevice();
+    }
+
+    initDevice() {
+        let deviceId = localStorage.getItem('ff_device_id');
+        if (!deviceId) {
+            deviceId = 'dev-' + Math.random().toString(36).substr(2, 9) + '-' + Date.now().toString(36);
+            localStorage.setItem('ff_device_id', deviceId);
+        }
+        this.deviceId = deviceId;
+    }
+
+    getDeviceId() {
+        return this.deviceId;
+    }
+
+    isCurrentDeviceAffiliated() {
+        const user = this.getCurrentUser();
+        if (user && user.role === 'owner') return true;
+        return window.DB.isDeviceActive(this.deviceId);
+    }
+
+    affiliateCurrentDevice(staffId, role, name) {
+        window.DB.affiliateDevice(this.deviceId, staffId, role, name, navigator.userAgent || 'Navegador');
+    }
+
+    startSecurityMonitoring(onRevokedCallback) {
+        const verify = () => {
+            const user = this.getCurrentUser();
+            if (user && user.role !== 'owner') {
+                if (!this.isCurrentDeviceAffiliated()) {
+                    this.logout();
+                    if (typeof onRevokedCallback === 'function') {
+                        onRevokedCallback();
+                    }
+                }
+            }
+        };
+
+        window.DB.subscribe('device_revoked', (revokedId) => {
+            if (revokedId === this.deviceId) {
+                verify();
+            }
+        });
+
+        window.DB.subscribe('devices_changed', () => {
+            verify();
+        });
+
+        setInterval(verify, 15000);
     }
 
     // Get current logged-in user
@@ -161,6 +211,50 @@ class AuthManager {
         }
 
         return { success: false, message: `Nenhum funcionário ativo cadastrado como ${role} com este email.` };
+    }
+
+    enforcePageRole(pageRole) {
+        const user = this.getCurrentUser();
+        if (user && user.role === 'owner') return;
+
+        if (!this.isCurrentDeviceAffiliated()) {
+            return;
+        }
+
+        const devices = window.DB.getAffiliatedDevices();
+        const thisDevice = devices.find(d => d.deviceId === this.deviceId);
+        if (thisDevice) {
+            if (thisDevice.role !== 'all' && thisDevice.role !== pageRole) {
+                this.displayAccessDenied(thisDevice.role, pageRole);
+            }
+        }
+    }
+
+    displayAccessDenied(assignedRole, requiredRole) {
+        // Wait until DOM is ready to clear body
+        const block = () => {
+            document.body.innerHTML = `
+                <div style="display:flex; flex-direction:column; align-items:center; justify-content:center; height:100vh; background:#0b0f19; color:#f8fafc; font-family:sans-serif; text-align:center; padding:20px;">
+                    <div style="background:rgba(239,68,68,0.1); color:#ef4444; width:80px; height:80px; border-radius:50%; display:flex; align-items:center; justify-content:center; margin-bottom:20px; font-size:32px; font-weight:bold;">
+                        ⚠️
+                    </div>
+                    <h1 style="font-size:1.8rem; font-weight:800; margin-bottom:10px; background:linear-gradient(135deg, #ef4444 0%, #f97316 100%); -webkit-background-clip:text; -webkit-text-fill-color:transparent;">Acesso Negado (Relação de Cargos)</h1>
+                    <p style="color:#94a3b8; max-width:480px; line-height:1.5; font-size:0.95rem; margin-bottom:20px;">
+                        Este dispositivo está filiado ao estabelecimento sob a função de <strong>${assignedRole.toUpperCase()}</strong>.<br>
+                        Você não tem permissão para acessar a interface de <strong>${requiredRole.toUpperCase()}</strong>.
+                    </p>
+                    <div style="font-size:0.75rem; color:#64748b; background:rgba(255,255,255,0.02); padding:10px 20px; border-radius:4px; border:1px solid rgba(255,255,255,0.05);">
+                        Protegido por Google Security &amp; Identity Engine
+                    </div>
+                </div>
+            `;
+        };
+
+        if (document.body) {
+            block();
+        } else {
+            window.addEventListener('DOMContentLoaded', block);
+        }
     }
 }
 

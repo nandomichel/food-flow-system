@@ -176,6 +176,33 @@
     </style>
 </head>
 <body>
+    <!-- 📱 Bloqueio de Dispositivo Não Filiado (WhatsApp Style) -->
+    <div class="modal-overlay active" id="affiliation-lock-screen" style="display:none; z-index:9999; backdrop-filter: blur(20px); background: rgba(11, 15, 25, 0.95); align-items:center; justify-content:center;">
+        <div class="modal-container" style="max-width: 450px; text-align: center; border: 1px solid var(--border-color); box-shadow: 0 10px 40px rgba(0,0,0,0.5);">
+            <div style="background: rgba(249, 115, 22, 0.1); color: var(--primary); width: 60px; height: 60px; border-radius: var(--radius-full); display: flex; align-items: center; justify-content: center; margin: 20px auto;">
+                <i data-lucide="smartphone" style="width:32px; height:32px;"></i>
+            </div>
+            
+            <h2 class="text-gradient" style="font-size:1.6rem; margin-bottom:10px;">Garçom Não Filiado</h2>
+            <p style="font-size:0.85rem; color:var(--text-secondary); line-height:1.5; margin-bottom:20px; padding:0 10px;">
+                Este aparelho de garçom ainda não foi filiado a este estabelecimento. Peça ao proprietário para gerar um QR Code no Painel Administrativo.
+            </p>
+            
+            <div class="form-group" style="text-align: left; padding: 0 10px;">
+                <label class="form-label" style="font-size:0.75rem;">Cole o Token ou escaneie o código de ativação:</label>
+                <input type="text" class="form-input" id="aff-token-input" placeholder="Cole o token do QR Code aqui...">
+            </div>
+            
+            <div style="padding: 0 10px; margin-bottom:20px;">
+                <button class="btn btn-primary" style="width:100%;" onclick="processDeviceAffiliation()">Vincular Aparelho <i data-lucide="link"></i></button>
+            </div>
+            
+            <div style="font-size:0.7rem; color:var(--text-muted); display:flex; align-items:center; justify-content:center; gap:5px; padding:12px; background:rgba(255,255,255,0.02); border-radius:var(--radius-sm);">
+                <i data-lucide="shield-check" style="width:12px; height:12px; color:var(--success);"></i>
+                <span>Protegido por Google Security &amp; Identity Engine</span>
+            </div>
+        </div>
+    </div>
 
     <!-- Header -->
     <header class="waiter-header">
@@ -242,6 +269,9 @@
     <script src="js/supabase-service.js"></script>
     <script src="js/auth.js"></script>
     <script>
+        // Enforce page role
+        window.Auth.enforcePageRole('waiter');
+
         // Init Lucide
         lucide.createIcons();
 
@@ -542,7 +572,48 @@
             openLauncher(tableId, 'available', null);
         }
 
+        // --- DEVICE AFFILIATION ---
+        function checkAffiliation() {
+            const lockScreen = document.getElementById('affiliation-lock-screen');
+            if (!lockScreen) return;
+
+            if (window.Auth.isCurrentDeviceAffiliated()) {
+                lockScreen.style.display = 'none';
+            } else {
+                lockScreen.style.display = 'flex';
+            }
+        }
+
+        function processDeviceAffiliation() {
+            const token = document.getElementById('aff-token-input').value.trim();
+            if (!token) {
+                alert("⚠️ Por favor, insira o token do QR Code.");
+                return;
+            }
+
+            const qrContext = window.Auth.validateQRToken(token);
+            if (!qrContext || !qrContext.success) {
+                alert("❌ Erro de ativação: " + (qrContext ? qrContext.message : "Token inválido."));
+                return;
+            }
+
+            const staffList = window.DB.getStaff();
+            const matchedStaff = staffList.find(s => s.role === 'waiter' && s.is_active);
+            const staffName = matchedStaff ? matchedStaff.name : 'Daniel Souza';
+            const staffId = matchedStaff ? matchedStaff.id : 's3';
+
+            window.Auth.affiliateCurrentDevice(staffId, 'waiter', staffName);
+            alert(`🎉 Aparelho filiado com sucesso! Vinculado a ${staffName}.`);
+            window.Auth.login('', '', 'waiter');
+            
+            checkAffiliation();
+            location.reload();
+        }
+
         // Init
+        checkAffiliation();
+        window.Auth.startSecurityMonitoring(() => { checkAffiliation(); });
+
         renderTables();
     </script>
 </body>

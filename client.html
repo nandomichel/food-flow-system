@@ -521,6 +521,7 @@
             border-top: 1px solid var(--border-color);
             display: flex;
             gap: 10px;
+            flex-shrink: 0;
         }
 
         .chat-input {
@@ -551,6 +552,38 @@
             cursor: pointer;
         }
 
+        .chat-mic-btn {
+            width: 45px;
+            height: 45px;
+            border-radius: var(--radius-md);
+            background: var(--bg-surface-elevated);
+            color: var(--text-secondary);
+            border: 1px solid var(--border-color);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: var(--transition-fast);
+        }
+
+        .chat-mic-btn:hover {
+            border-color: var(--danger);
+            color: var(--danger);
+        }
+
+        .chat-mic-btn.active {
+            background: var(--danger);
+            color: white;
+            border-color: var(--danger);
+            animation: pulse-mic 1.5s infinite;
+        }
+
+        @keyframes pulse-mic {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.08); }
+            100% { transform: scale(1); }
+        }
+
         .chat-quick-replies {
             padding: 10px 20px;
             display: flex;
@@ -558,6 +591,7 @@
             overflow-x: auto;
             scrollbar-width: none;
             background: rgba(19, 27, 46, 0.4);
+            flex-shrink: 0;
         }
         .chat-quick-replies::-webkit-scrollbar { display: none; }
 
@@ -575,6 +609,25 @@
         .quick-chip:hover {
             color: var(--primary);
             border-color: var(--primary);
+        }
+
+        /* Address Suggestions Dropdown */
+        .suggestion-item {
+            padding: 10px 15px;
+            font-size: 0.8rem;
+            color: var(--text-primary);
+            cursor: pointer;
+            border-bottom: 1px dashed rgba(255, 255, 255, 0.05);
+            transition: var(--transition-fast);
+        }
+
+        .suggestion-item:hover {
+            background: rgba(249, 115, 22, 0.1);
+            color: var(--primary);
+        }
+
+        .suggestion-item:last-child {
+            border-bottom: none;
         }
 
         /* Pix and Card Payment details */
@@ -688,7 +741,10 @@
                     <span><circle cx="6" cy="6" r="3" fill="#10b981" style="display:inline-block; margin-right:4px;"></circle> Atendente de Pedidos</span>
                 </div>
             </div>
-            <button class="chat-close-btn" onclick="closeAIChat()"><i data-lucide="x"></i></button>
+            <div style="display: flex; align-items: center; gap: 12px;">
+                <button class="chat-sound-btn" id="chat-sound-btn" onclick="toggleVoiceOutput()" style="background:transparent; border:none; color:var(--text-secondary); cursor:pointer; display:flex; align-items:center; justify-content:center; padding: 4px; transition: var(--transition-fast);"><i id="sound-icon" data-lucide="volume-x" style="width:20px; height:20px;"></i></button>
+                <button class="chat-close-btn" onclick="closeAIChat()"><i data-lucide="x"></i></button>
+            </div>
         </header>
 
         <div class="chat-messages" id="chat-messages-container">
@@ -712,6 +768,7 @@
 
         <div class="chat-input-bar">
             <input type="text" class="chat-input" id="chat-input-text" placeholder="Fale naturalmente com a IA..." onkeypress="handleChatKey(event)">
+            <button class="chat-mic-btn" id="chat-mic-btn" onclick="toggleVoiceRecognition()" title="Falar por voz"><i data-lucide="mic"></i></button>
             <button class="chat-send-btn" onclick="sendChatMessage()"><i data-lucide="send"></i></button>
         </div>
     </div>
@@ -784,9 +841,10 @@
                         <label class="form-label" style="font-size:0.7rem;">CPF (PARA EMISSÃO DE NF):</label>
                         <input type="text" class="form-input" id="inp-cust-cpf" placeholder="123.456.789-00">
                     </div>
-                    <div class="form-group" style="margin-bottom:8px;">
+                    <div class="form-group" id="address-field-group" style="margin-bottom:8px; position: relative;">
                         <label class="form-label" style="font-size:0.7rem;">ENDEREÇO DE ENTREGA / RETIRADA:</label>
-                        <input type="text" class="form-input" id="inp-cust-address" placeholder="Alameda Santos, 1500 - Cerqueira César">
+                        <input type="text" class="form-input" id="inp-cust-address" placeholder="Ex: Av. Paulista, 1000 - Cerqueira César" oninput="handleAddressInput(this.value)" autocomplete="off">
+                        <div id="address-suggestions" style="display:none; position: absolute; top: 100%; left: 0; right: 0; background: #0c0f1d; border: 1px solid var(--border-color); border-radius: var(--radius-md); box-shadow: var(--shadow-lg); z-index: 1000; max-height: 180px; overflow-y: auto;"></div>
                     </div>
                 </div>
 
@@ -861,11 +919,11 @@
                     <div style="text-align:center; color:var(--warning); margin-bottom:12px;">
                         <i data-lucide="info" style="width:32px; height:32px;"></i>
                     </div>
-                    <h5 style="font-size:0.85rem; font-weight:700; color:var(--text-primary); text-align:center; margin-bottom:6px;">PAGAMENTO EM DINHEIRO NA ENTREGA</h5>
-                    <p style="font-size:0.75rem; color:var(--text-secondary); line-height:1.4; text-align:center; margin-bottom:12px;">
+                    <h5 id="cash-title" style="font-size:0.85rem; font-weight:700; color:var(--text-primary); text-align:center; margin-bottom:6px;">PAGAMENTO EM DINHEIRO NA ENTREGA</h5>
+                    <p id="cash-description" style="font-size:0.75rem; color:var(--text-secondary); line-height:1.4; text-align:center; margin-bottom:12px;">
                         <strong>⚠️ REGRA DE SEGURANÇA:</strong> Por diretrizes da plataforma, o entregador está instruído a <strong>receber e conferir o valor em dinheiro antes</strong> de realizar a entrega do pacote em mãos.
                     </p>
-                    <div class="form-group" style="margin-bottom:0;">
+                    <div class="form-group" id="cash-change-group" style="margin-bottom:0;">
                         <label class="form-label" style="font-size:0.7rem;">PRECISA DE TROCO PARA QUANTO?</label>
                         <input type="text" class="form-input" id="inp-cash-change" placeholder="Ex: Troco para R$ 100,00 ou Não preciso">
                     </div>
@@ -1108,6 +1166,7 @@
 
                 // Add AI bubble
                 appendChatBubble(response.reply, 'ai');
+                speakText(response.reply); // speak out loud if enabled!
 
                 // Execute actions
                 if (response.actions && response.actions.length > 0) {
@@ -1128,6 +1187,20 @@
 
                             addItemToCart(itemPayload.id, itemPayload.notes, itemPayload.quantity);
                             appendChatBubble(`➕ *Carrinho atualizado:* ${itemPayload.quantity}x ${itemPayload.name}`, 'system');
+                        } else if (action.type === 'REMOVE_FROM_CART') {
+                            const index = cart.findIndex(c => c.id === action.payload.id);
+                            if (index >= 0) {
+                                const removedName = cart[index].name;
+                                cart.splice(index, 1);
+                                updateCartUI();
+                                renderMenu();
+                                appendChatBubble(`➖ *Carrinho atualizado:* Removido ${removedName}`, 'system');
+                            }
+                        } else if (action.type === 'CLEAR_CART_ACTION') {
+                            cart = [];
+                            updateCartUI();
+                            renderMenu();
+                            appendChatBubble(`🧹 *Carrinho esvaziado!*`, 'system');
                         } else if (action.type === 'SET_ORDER_TYPE') {
                             setOrderType(action.payload);
                             appendChatBubble(`📦 *Modo de Entrega definido:* ${action.payload === 'delivery' ? 'Tele-Entrega' : action.payload === 'takeaway' ? 'Retirada' : 'Mesa/Local'}`, 'system');
@@ -1193,6 +1266,252 @@
             return id;
         }
 
+        // Voice Recognition (Speech-to-Text)
+        let isListening = false;
+        let recognition = null;
+
+        function initVoiceRecognition() {
+            if (!('webkitSpeechRecognition' in window) && !('SpeechRecognition' in window)) {
+                console.warn("Speech recognition is not supported in this browser.");
+                const micBtn = document.getElementById('chat-mic-btn');
+                if (micBtn) micBtn.style.display = 'none';
+                return;
+            }
+
+            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+            recognition = new SpeechRecognition();
+            recognition.continuous = false;
+            recognition.interimResults = false;
+            recognition.lang = 'pt-BR';
+
+            recognition.onstart = function() {
+                isListening = true;
+                const micBtn = document.getElementById('chat-mic-btn');
+                if (micBtn) micBtn.classList.add('active');
+                const chatInput = document.getElementById('chat-input-text');
+                if (chatInput) chatInput.placeholder = "Ouvindo seu pedido...";
+            };
+
+            recognition.onend = function() {
+                isListening = false;
+                const micBtn = document.getElementById('chat-mic-btn');
+                if (micBtn) micBtn.classList.remove('active');
+                const chatInput = document.getElementById('chat-input-text');
+                if (chatInput) chatInput.placeholder = "Fale naturalmente com a IA...";
+            };
+
+            recognition.onerror = function(event) {
+                console.error("Speech recognition error:", event.error);
+                isListening = false;
+                const micBtn = document.getElementById('chat-mic-btn');
+                if (micBtn) micBtn.classList.remove('active');
+            };
+
+            recognition.onresult = function(event) {
+                const resultText = event.results[0][0].transcript;
+                const chatInput = document.getElementById('chat-input-text');
+                if (chatInput) {
+                    chatInput.value = resultText;
+                    sendChatMessage();
+                }
+            };
+        }
+
+        function toggleVoiceRecognition() {
+            if (!recognition) {
+                initVoiceRecognition();
+            }
+            if (!recognition) return;
+
+            if (isListening) {
+                recognition.stop();
+            } else {
+                try {
+                    recognition.start();
+                } catch(e) {
+                    console.error("Error starting speech recognition:", e);
+                }
+            }
+        }
+
+        // Speech Synthesis (Text-to-Speech / Robô Falante)
+        let isVoiceOutputEnabled = false;
+
+        function toggleVoiceOutput() {
+            isVoiceOutputEnabled = !isVoiceOutputEnabled;
+            const btn = document.getElementById('chat-sound-btn');
+            const icon = document.getElementById('sound-icon');
+            
+            if (isVoiceOutputEnabled) {
+                btn.style.color = 'var(--primary)';
+                icon.setAttribute('data-lucide', 'volume-2');
+                speakText("Voz ativada! Sou o Foody, posso falar com você.");
+            } else {
+                btn.style.color = 'var(--text-secondary)';
+                icon.setAttribute('data-lucide', 'volume-x');
+                if (window.speechSynthesis) {
+                    window.speechSynthesis.cancel();
+                }
+            }
+            if (window.lucide) {
+                window.lucide.createIcons();
+            }
+        }
+
+        function speakText(text) {
+            if (!isVoiceOutputEnabled || !('speechSynthesis' in window)) return;
+
+            window.speechSynthesis.cancel();
+
+            let cleanText = text
+                .replace(/\*\*(.*?)\*\*/g, '$1')
+                .replace(/\*(.*?)\*/g, '$1')
+                .replace(/➔/g, 'custa')
+                .replace(/R\$/g, 'reais')
+                .replace(/1x/g, 'uma unidade de')
+                .replace(/2x/g, 'duas unidades de')
+                .replace(/3x/g, 'três unidades de')
+                .replace(/4x/g, 'quatro unidades de')
+                .replace(/5x/g, 'cinco unidades de')
+                .replace(/(\d+),(\d+)/g, '$1 vírgula $2');
+
+            const utterance = new SpeechSynthesisUtterance(cleanText);
+            utterance.lang = 'pt-BR';
+            
+            const voices = window.speechSynthesis.getVoices();
+            const ptBRVoice = voices.find(voice => voice.lang.includes('pt-BR'));
+            if (ptBRVoice) {
+                utterance.voice = ptBRVoice;
+            }
+            
+            utterance.rate = 1.05;
+            utterance.pitch = 1.0;
+            
+            window.speechSynthesis.speak(utterance);
+        }
+
+        // Geocoding Address Autocomplete (Nominatim OpenStreetMap)
+        let addressTimeout = null;
+        let addressSelected = false;
+
+        function handleAddressInput(value) {
+            clearTimeout(addressTimeout);
+            const container = document.getElementById('address-suggestions');
+            
+            // Reset selection flag if the field is cleared or too short
+            if (value.trim().length < 4) {
+                addressSelected = false;
+            }
+
+            if (value.trim().length < 4 || value.includes('CEP:') || addressSelected) {
+                container.style.display = 'none';
+                return;
+            }
+
+            addressTimeout = setTimeout(async () => {
+                try {
+                    const url = `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(value)}&limit=5&countrycodes=br&addressdetails=1`;
+                    const response = await fetch(url, {
+                        headers: {
+                            'Accept-Language': 'pt-BR'
+                        }
+                    });
+                    const data = await response.json();
+                    
+                    if (data && data.length > 0) {
+                        container.innerHTML = '';
+                        data.forEach(item => {
+                            const div = document.createElement('div');
+                            div.className = 'suggestion-item';
+                            div.textContent = item.display_name;
+                            div.onclick = () => selectAddressSuggestion(item);
+                            container.appendChild(div);
+                        });
+                        container.style.display = 'block';
+                    } else {
+                        container.style.display = 'none';
+                    }
+                } catch (e) {
+                    console.error("Nominatim Autocomplete error:", e);
+                }
+            }, 400); // 400ms debounce
+        }
+
+        function selectAddressSuggestion(item) {
+            const container = document.getElementById('address-suggestions');
+            container.style.display = 'none';
+            addressSelected = true;
+
+            const addr = item.address || {};
+            // Robust check for street/road keys
+            let road = addr.road || addr.pedestrian || addr.footway || addr.cycleway || addr.path || addr.highway || addr.avenue || addr.street || addr.square || addr.route || addr.place || '';
+            
+            // Fallback: use first token of display_name
+            if (!road && item.display_name) {
+                road = item.display_name.split(',')[0]?.trim() || '';
+            }
+
+            const houseNumber = addr.house_number || '';
+            
+            // Robust check for suburb/neighborhood
+            let suburb = addr.suburb || addr.neighbourhood || addr.city_district || addr.district || '';
+            if (!suburb && item.display_name) {
+                const parts = item.display_name.split(',');
+                if (parts.length > 1) {
+                    suburb = parts[1].trim();
+                }
+            }
+
+            // Robust check for city
+            let city = addr.city || addr.town || addr.municipality || addr.village || '';
+            if (!city && item.display_name) {
+                const parts = item.display_name.split(',');
+                if (parts.length > 2) {
+                    city = parts[2].trim();
+                }
+            }
+
+            const state = addr.state ? addr.state : '';
+            const postcode = addr.postcode || '';
+
+            let formatted = '';
+            if (road) formatted += road;
+            
+            if (houseNumber) {
+                formatted += `, ${houseNumber}`;
+            } else {
+                formatted += `, [NÚMERO]`;
+            }
+
+            if (suburb) formatted += ` - ${suburb}`;
+            if (city) formatted += `, ${city}`;
+            if (state) formatted += ` - ${state}`;
+            if (postcode) formatted += `, CEP: ${postcode}`;
+
+            const input = document.getElementById('inp-cust-address');
+            input.value = formatted;
+
+            // Focus and highlight '[NÚMERO]' if it was inserted
+            if (!houseNumber) {
+                const startIndex = formatted.indexOf('[NÚMERO]');
+                if (startIndex !== -1) {
+                    input.focus();
+                    setTimeout(() => {
+                        input.setSelectionRange(startIndex, startIndex + '[NÚMERO]'.length);
+                    }, 50);
+                }
+            }
+        }
+
+        // Close dropdown when clicking outside
+        document.addEventListener('click', function(e) {
+            const container = document.getElementById('address-suggestions');
+            const input = document.getElementById('inp-cust-address');
+            if (container && e.target !== container && e.target !== input) {
+                container.style.display = 'none';
+            }
+        });
+
         // Simulated States for validation locks
         window.USER_CONNECTED_TO_WIFI = false; 
 
@@ -1234,20 +1553,43 @@
             const payCashOpt = document.getElementById('pay-opt-cash');
             const wifiLock = document.getElementById('wifi-lock-panel');
             const submitBtn = document.getElementById('btn-submit-order');
+            const addressFieldGroup = document.getElementById('address-field-group');
+
+            // Cash panel elements
+            const cashTitle = document.getElementById('cash-title');
+            const cashDesc = document.getElementById('cash-description');
+            const cashChangeGrp = document.getElementById('cash-change-group');
 
             if (type === 'delivery') {
                 delivDetails.style.display = 'block';
+                if (addressFieldGroup) addressFieldGroup.style.display = 'block';
                 payCashOpt.style.display = 'flex';
                 wifiLock.style.display = 'none';
                 submitBtn.disabled = false;
+
+                // Configure cash panel for delivery
+                if (cashTitle) cashTitle.textContent = "PAGAMENTO EM DINHEIRO NA ENTREGA";
+                if (cashDesc) cashDesc.innerHTML = "<strong>⚠️ REGRA DE SEGURANÇA:</strong> Por diretrizes da plataforma, o entregador está instruído a <strong>receber e conferir o valor em dinheiro antes</strong> de realizar a entrega do pacote em mãos.";
+                if (cashChangeGrp) cashChangeGrp.style.display = "block";
             } else if (type === 'takeaway') {
-                delivDetails.style.display = 'block'; // still need phone/name for counter pickup
-                payCashOpt.style.display = 'none';
+                delivDetails.style.display = 'block'; // still need phone/name/cpf for counter pickup
+                if (addressFieldGroup) addressFieldGroup.style.display = 'none'; // no address needed
+                payCashOpt.style.display = 'flex';
                 wifiLock.style.display = 'none';
                 submitBtn.disabled = false;
+
+                // Configure cash panel for takeaway
+                if (cashTitle) cashTitle.textContent = "PAGAMENTO EM DINHEIRO NO BALCÃO";
+                if (cashDesc) cashDesc.innerHTML = "Você realizará o pagamento em dinheiro diretamente no <strong>caixa / balcão do estabelecimento</strong> ao retirar o seu pedido.";
+                if (cashChangeGrp) cashChangeGrp.style.display = "block";
             } else { // table / local
                 delivDetails.style.display = 'none';
-                payCashOpt.style.display = 'none';
+                payCashOpt.style.display = 'flex';
+
+                // Configure cash panel for table order
+                if (cashTitle) cashTitle.textContent = "PAGAMENTO EM DINHEIRO NA MESA";
+                if (cashDesc) cashDesc.innerHTML = "Chame o garçom quando estiver pronto para realizar o pagamento em dinheiro na mesa, ou dirija-se ao caixa físico do restaurante.";
+                if (cashChangeGrp) cashChangeGrp.style.display = "none"; // waiters handle change, no need to ask in advance
                 
                 if (!window.USER_CONNECTED_TO_WIFI) {
                     wifiLock.style.display = 'block';
@@ -1261,9 +1603,9 @@
 
         // Checkout Modal & Payments
         function openCheckout() {
-            // Set initial buttons state from url routing parameters
-            const isDelivery = window.CLIENT_ORDER_TYPE === 'delivery';
-            setOrderType(isDelivery ? 'delivery' : 'table');
+            // Set initial buttons state from current order type settings
+            const currentType = window.CLIENT_ORDER_TYPE || 'table';
+            setOrderType(currentType);
 
             // Default checkout payment resets to pix
             selectPaymentMethod('pix');
@@ -1319,11 +1661,26 @@
                 clientName = document.getElementById('inp-cust-name').value.trim();
                 clientPhone = document.getElementById('inp-cust-phone').value.trim();
                 clientCpf = document.getElementById('inp-cust-cpf').value.trim();
-                const addressText = document.getElementById('inp-cust-address').value.trim();
 
-                if (!clientName || !clientPhone || !clientCpf || !addressText) {
-                    alert("⚠️ Por favor, preencha todos os campos de identificação (Nome, Telefone, CPF) e endereço para a emissão da nota fiscal!");
+                if (!clientName || !clientPhone || !clientCpf) {
+                    alert("⚠️ Por favor, preencha todos os campos de identificação (Nome, Telefone, CPF) para a emissão da nota fiscal!");
                     return;
+                }
+
+                if (isDelivery) {
+                    const addressText = document.getElementById('inp-cust-address').value.trim();
+                    if (!addressText) {
+                        alert("⚠️ Por favor, preencha o endereço de entrega!");
+                        return;
+                    }
+                    // Map address text
+                    deliveryAddress = {
+                        street: addressText.split(',')[0]?.trim() || addressText,
+                        number: addressText.split(',')[1]?.split('-')[0]?.trim() || 'S/N',
+                        neighborhood: addressText.split('-')[1]?.trim() || 'Centro',
+                        city: 'São Paulo',
+                        state: 'SP'
+                    };
                 }
 
                 if (clientCpf.replace(/\D/g, '').length < 11) {
@@ -1345,14 +1702,6 @@
                     }
                 }
 
-                // Map address text
-                deliveryAddress = {
-                    street: addressText.split(',')[0]?.trim() || addressText,
-                    number: addressText.split(',')[1]?.split('-')[0]?.trim() || 'S/N',
-                    neighborhood: addressText.split('-')[1]?.trim() || 'Centro',
-                    city: 'São Paulo',
-                    state: 'SP'
-                };
             }
 
             const tableLabel = isDelivery ? 'Delivery' : `Mesa ${window.CLIENT_TABLE_ID ? window.CLIENT_TABLE_ID.replace('t','') : '3'}`;

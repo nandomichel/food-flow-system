@@ -131,6 +131,44 @@ class SupabaseService {
         return true;
     }
 
+    async getActiveDeliveries() {
+        if (this.isCloudActive) {
+            const { data, error } = await this.client
+                .from('deliveries')
+                .select('*, order:orders(*)')
+                .neq('status', 'delivered');
+            if (!error) {
+                return data.map(d => ({
+                    id: d.id,
+                    order_id: d.order_id,
+                    driver_id: d.driver_id,
+                    status: d.status,
+                    address: d.order?.delivery_address || { street: 'Rua das Flores', number: '123', neighborhood: 'Centro' },
+                    dispatched_at: d.updated_at
+                }));
+            }
+            console.error("Erro ao buscar entregas no Supabase:", error);
+        }
+        return window.DB.getDeliveries().filter(d => d.status !== 'delivered');
+    }
+
+    async updateDelivery(delivery) {
+        if (this.isCloudActive) {
+            const { error } = await this.client
+                .from('deliveries')
+                .update({
+                    driver_id: delivery.driver_id,
+                    status: delivery.status,
+                    updated_at: new Date().toISOString()
+                })
+                .eq('id', delivery.id);
+            if (error) console.error("Erro ao atualizar entrega no Supabase:", error);
+            return !error;
+        }
+        window.DB.updateDelivery(delivery);
+        return true;
+    }
+
     // --- REALTIME SUBSCRIPTIONS (Escuta ativa de novos dados na Nuvem) ---
 
     subscribeToOrders(callback) {
@@ -145,6 +183,20 @@ class SupabaseService {
         }
         // Fallback local
         window.DB.subscribe('orders_changed', callback);
+    }
+
+    subscribeToDeliveries(callback) {
+        if (this.isCloudActive) {
+            return this.client
+                .channel('realtime:deliveries')
+                .on('postgres_changes', { event: '*', schema: 'public', table: 'deliveries' }, payload => {
+                    console.log('Alteração de Entrega recebida na Nuvem:', payload);
+                    callback(payload);
+                })
+                .subscribe();
+        }
+        // Fallback local
+        window.DB.subscribe('deliveries_changed', callback);
     }
 }
 

@@ -13,49 +13,63 @@ Responda de forma extremamente simpática, usando emojis apropriados.`;
     // 1. Client App Assistant - Process Natural Language Input
     async processClientRequest(userInput, menuItems, currentCart) {
         // Simulate network delay for AI "thinking"
-        await new Promise(resolve => setTimeout(resolve, 1000));
+        await new Promise(resolve => setTimeout(resolve, 800));
 
         const text = userInput.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, ""); // remove accents
         
         let actions = [];
         let identifiedItemsList = [];
-        let missingDetails = [];
+        let itemsToRemove = [];
+        let reply = "";
+        
+        // --- 1. DETECT INTENTS ---
+        let isFinalizeIntent = /\b(fechar|finalizar|concluir|checkout|pagar|so isso|isso e tudo|encerrar|terminar|enviar para a cozinha|enviar o pedido|fechar o pedido|pode fechar|esta pronto)\b/.test(text);
+        let isPriceIntent = /\b(quanto custa|valor|preco|qual o valor|quanto e|quanto ta|tabela de precos)\b/.test(text);
+        let isMenuIntent = /\b(cardapio|menu|opcoes|comida|bebida|oque tem|escolher|mostrar|ver as opcoes|que tem para comer)\b/.test(text);
+        let isClearIntent = /\b(limpar|esvaziar|apagar|zerar|cancelar tudo)\b/.test(text);
+        let isGreetingIntent = /\b(oi|ola|bom dia|boa tarde|boa noite|eae|fala|opa|tudo bem|tudo bom|como vai|olaola|oii|oiii)\b/.test(text);
+        let isThanksIntent = /\b(obrigado|obrigada|valeu|agradecido|show|massa|perfeito|certo|ok|obg|valeuo|obrigadão)\b/.test(text);
+
+        // --- 2. EXTRACT PERSISTENT METADATA (PAYMENT & DELIVERY) ---
         let orderType = null;
         let paymentMethod = null;
 
-        // 1. Identify Order Type (Delivery, Takeaway, Table)
-        if (/\b(tele|entrega|entregar|delivery|em casa|levar)\b/.test(text)) {
+        if (/\b(tele|entrega|entregar|delivery|em casa|levar para casa|enviar em casa)\b/.test(text)) {
             orderType = 'delivery';
             actions.push({ type: 'SET_ORDER_TYPE', payload: 'delivery' });
-        } else if (/\b(retirar|retirada|balcao|levar|pegar)\b/.test(text)) {
+        } else if (/\b(retirar|retirada|balcao|pegar no balcao|levar)\b/.test(text) && !/\b(levar para casa|enviar)\b/.test(text)) {
             orderType = 'takeaway';
             actions.push({ type: 'SET_ORDER_TYPE', payload: 'takeaway' });
-        } else if (/\b(mesa|comer aqui|local|aqui)\b/.test(text)) {
+        } else if (/\b(mesa|comer aqui|local|consumir aqui)\b/.test(text)) {
             orderType = 'table';
             actions.push({ type: 'SET_ORDER_TYPE', payload: 'table' });
         }
 
-        // 2. Identify Payment Method
-        if (/\b(pix|transferencia)\b/.test(text)) {
+        if (/\b(pix|transferencia|chave pix)\b/.test(text)) {
             paymentMethod = 'pix';
             actions.push({ type: 'SET_PAYMENT_METHOD', payload: 'pix' });
         } else if (/\b(cartao|credito|debito|visa|master|elo|maquininha)\b/.test(text)) {
-            paymentMethod = 'credit_card'; // default to credit
+            paymentMethod = 'credit_card';
             actions.push({ type: 'SET_PAYMENT_METHOD', payload: 'credit_card' });
-        } else if (/\b(dinheiro|troco|cash|fisico)\b/.test(text)) {
+        } else if (/\b(dinheiro|troco|cash)\b/.test(text)) {
             paymentMethod = 'cash';
             actions.push({ type: 'SET_PAYMENT_METHOD', payload: 'cash' });
         }
 
-        // 3. Clause Splitting for Products
-        const clauses = text.split(/,|\be\b|\boutro\b|\boutra\b|\btambem\b|\balem\b/);
+        // --- 3. PARSE CLAUSES FOR PRODUCTS & QUANTITIES & MODIFICATIONS ---
+        // Split by clauses so we can handle lists and referential terms
+        const clauses = text.split(/,|\be\b|\boutro\b|\boutra\b|\btambem\b|\balem\b|\bmais\b|\bmais um\b|\bmais uma\b/);
         let lastMatchedBurger = null;
+        let lastMatchedItemGeneral = null;
 
         clauses.forEach(clause => {
             let cleanClause = clause.trim();
             if (!cleanClause) return;
 
-            // Quantity detection
+            // Check if this clause is a removal action
+            let isRemoval = /\b(remover|tira|tirar|cancela|cancelar|retira|retirar|excluir|sem)\b/.test(cleanClause) && 
+                            !/\b(sem cebola|sem picles|sem tomate|sem alface|sem molho)\b/.test(cleanClause); // excluding item modifications
+
             let quantity = 1;
             const qtyWordMap = {
                 'um': 1, 'uma': 1, '1': 1,
@@ -72,49 +86,49 @@ Responda de forma extremamente simpática, usando emojis apropriados.`;
                 }
             }
 
-            // Find matching item from menu
             let matchedItem = null;
             
-            if (/\b(monster|bruto|monstro|completo|tudo|especial)\b/.test(cleanClause)) {
+            // Rich colloquial synonyms for matching
+            if (/\b(monster|bruto|monstro|completo|tudo|especial|grandao|costela)\b/.test(cleanClause)) {
                 matchedItem = menuItems.find(m => m.id === 'm1');
-            } else if (/\b(smash|simples|classico|barato|comum)\b/.test(cleanClause)) {
+            } else if (/\b(smash|simples|classico|barato|comum|tradicional|burguinho)\b/.test(cleanClause)) {
                 matchedItem = menuItems.find(m => m.id === 'm2');
-            } else if (/\b(frango|chicken|crispy|empanado)\b/.test(cleanClause)) {
+            } else if (/\b(frango|chicken|crispy|empanado|supreme|frangao)\b/.test(cleanClause)) {
                 matchedItem = menuItems.find(m => m.id === 'm3');
-            } else if (/\b(batata|fritas|frita|trufada|porcao)\b/.test(cleanClause)) {
+            } else if (/\b(batata|fritas|frita|trufada|porcao|batatinha)\b/.test(cleanClause)) {
                 matchedItem = menuItems.find(m => m.id === 'm4');
-            } else if (/\b(aneis|rings|cebola rings)\b/.test(cleanClause) && !/\b(sem cebola|tirar cebola)\b/.test(cleanClause)) {
+            } else if (/\b(aneis|rings|cebola rings|anel de cebola|cebola frita)\b/.test(cleanClause) && !/\b(sem cebola|tirar cebola)\b/.test(cleanClause)) {
                 matchedItem = menuItems.find(m => m.id === 'm5');
-            } else if (/\b(pink|lemonade|limonada|suco)\b/.test(cleanClause)) {
+            } else if (/\b(pink|lemonade|limonada|suco|hibisco)\b/.test(cleanClause)) {
                 matchedItem = menuItems.find(m => m.id === 'm6');
-            } else if (/\b(shake|milkshake|doce de leite|sobremesa)\b/.test(cleanClause) && !/\b(bis|chocolate)\b/.test(cleanClause)) {
+            } else if (/\b(shake|milkshake|doce de leite|sobremesa|sorvete)\b/.test(cleanClause)) {
                 matchedItem = menuItems.find(m => m.id === 'm7');
-            } else if (/\b(coca|refrigerante|refri|lata)\b/.test(cleanClause)) {
-                matchedItem = menuItems.find(m => m.name.toLowerCase().includes('coca'));
-            } else if (/\b(bis|chocolate|lacta)\b/.test(cleanClause)) {
-                matchedItem = menuItems.find(m => m.name.toLowerCase().includes('bis'));
-            } else if (/\b(heineken|cerveja|breja|gelada)\b/.test(cleanClause)) {
-                matchedItem = menuItems.find(m => m.name.toLowerCase().includes('heineken'));
-            } else if (/\b(hamburguer|burguer|lanche|comida|misto)\b/.test(cleanClause)) {
+            } else if (/\b(coca|coca-cola|refri|refrigerante|lata|guarana)\b/.test(cleanClause)) {
+                matchedItem = menuItems.find(m => m.id === 'm8') || menuItems.find(m => m.name.toLowerCase().includes('coca'));
+            } else if (/\b(heineken|cerveja|breja|gelada|long neck)\b/.test(cleanClause)) {
+                matchedItem = menuItems.find(m => m.id === 'm9') || menuItems.find(m => m.name.toLowerCase().includes('heineken'));
+            } else if (/\b(hamburguer|burguer|lanche|comida|misto|x-tudo|burgao)\b/.test(cleanClause)) {
                 if (cleanClause.includes('sem cebola') && lastMatchedBurger) {
                     matchedItem = lastMatchedBurger;
                 } else {
-                    matchedItem = menuItems.find(m => m.id === 'm2');
+                    matchedItem = menuItems.find(m => m.id === 'm2'); // Default to Smash Classic
                 }
             }
 
-            if (!matchedItem && (cleanClause.includes('sem cebola') || cleanClause.includes('sem picles')) && lastMatchedBurger) {
-                matchedItem = lastMatchedBurger;
+            // Reference resolution (e.g. "outro sem cebola")
+            if (!matchedItem && (cleanClause.includes('sem cebola') || cleanClause.includes('sem picles') || cleanClause.includes('sem tomate') || cleanClause.includes('bacon extra')) && lastMatchedItemGeneral) {
+                matchedItem = lastMatchedItemGeneral;
             }
 
             if (matchedItem) {
+                lastMatchedItemGeneral = matchedItem;
                 if (matchedItem.category === 'Lanches') {
                     lastMatchedBurger = matchedItem;
                 }
 
-                // Analyze modifications
+                // Parse ingredients exclusions and extras
                 let itemMods = [];
-                if (/\b(sem cebola|tirar cebola|remover cebola)\b/.test(cleanClause)) {
+                if (/\b(sem cebola|tirar cebola|remover cebola|sem cebola caramelizada)\b/.test(cleanClause)) {
                     itemMods.push('Sem cebola caramelizada');
                 }
                 if (/\b(sem picles|tirar picles|remover picles)\b/.test(cleanClause)) {
@@ -126,79 +140,198 @@ Responda de forma extremamente simpática, usando emojis apropriados.`;
                 if (/\b(sem alface|tirar alface|remover alface)\b/.test(cleanClause)) {
                     itemMods.push('Sem alface');
                 }
-                if (/\b(bacon extra|bacon duplo|mais bacon)\b/.test(cleanClause)) {
+                if (/\b(bacon extra|bacon duplo|mais bacon|com bacon)\b/.test(cleanClause)) {
                     itemMods.push('Bacon extra (+ R$ 4,00)');
                 }
-                if (/\b(cheddar extra|queijo extra|mais queijo)\b/.test(cleanClause)) {
+                if (/\b(cheddar extra|queijo extra|mais queijo|com queijo)\b/.test(cleanClause)) {
                     itemMods.push('Cheddar extra (+ R$ 3,00)');
                 }
 
                 const notes = itemMods.join(', ');
 
-                identifiedItemsList.push({
-                    item: matchedItem,
-                    quantity: quantity,
-                    notes: notes
-                });
-
-                actions.push({
-                    type: 'ADD_TO_CART',
-                    payload: {
-                        id: matchedItem.id,
-                        name: matchedItem.name,
-                        price: matchedItem.price,
+                if (isRemoval) {
+                    itemsToRemove.push({ item: matchedItem, quantity: quantity });
+                    actions.push({
+                        type: 'REMOVE_FROM_CART',
+                        payload: { id: matchedItem.id }
+                    });
+                } else {
+                    identifiedItemsList.push({
+                        item: matchedItem,
                         quantity: quantity,
                         notes: notes
+                    });
+                    
+                    if (!isPriceIntent) {
+                        actions.push({
+                            type: 'ADD_TO_CART',
+                            payload: {
+                                id: matchedItem.id,
+                                name: matchedItem.name,
+                                price: matchedItem.price,
+                                quantity: quantity,
+                                notes: notes
+                            }
+                        });
                     }
-                });
+                }
             }
         });
 
-        // 4. Construct response
-        let reply = "";
-        if (identifiedItemsList.length > 0) {
-            reply = `Entendi perfeitamente! 🚀 Aqui está o que eu montei para você:\n\n`;
-            identifiedItemsList.forEach(m => {
-                reply += `*   **${m.quantity}x ${m.item.name}** ${m.notes ? `(${m.notes})` : ''}\n`;
-            });
-            reply += `\n`;
-
-            if (orderType) {
-                reply += `📦 **Modo:** ${orderType === 'delivery' ? 'Tele-Entrega' : orderType === 'takeaway' ? 'Retirada no Balcão' : 'Consumir no Local (Mesa)'}\n`;
-            } else {
-                missingDetails.push("Se deseja **entrega em casa**, **retirada no balcão** ou **pedido na mesa**");
-            }
-
-            if (paymentMethod) {
-                reply += `💳 **Pagamento:** ${paymentMethod === 'pix' ? 'PIX' : paymentMethod === 'credit_card' ? 'Cartão de Crédito' : 'Dinheiro'}\n`;
-            } else {
-                missingDetails.push("A **forma de pagamento** desejada");
-            }
-
-            if (orderType === 'delivery') {
-                missingDetails.push("O seu **endereço completo de entrega** e **CPF** para emissão da nota fiscal");
-            }
-
-            if (missingDetails.length > 0) {
-                reply += `\n⚠️ **Faltam alguns detalhes para concluir:**\n`;
-                missingDetails.forEach((detail, i) => {
-                    reply += `${i+1}. ${detail}\n`;
+        // --- 4. DIALOG DECISION TREE ---
+        
+        // Phase: Greetings (Genuinely Human)
+        if (isGreetingIntent && identifiedItemsList.length === 0 && itemsToRemove.length === 0) {
+            reply = `Olá! Que alegria falar com você! 😊\n\nSou o **Foody**, o atendente virtual aqui do Burger Lounge & Grill. Estou pronto para te ajudar a montar o pedido perfeito!\n\nVocê gostaria de ver o nosso **cardápio** completo ou já sabe o que vai querer hoje? Pode pedir do seu jeito! 🍔🍟🥤`;
+        }
+        
+        // Phase: Clear Cart
+        else if (isClearIntent) {
+            reply = `Tudo bem! Acabei de esvaziar o seu carrinho todinho. 🧹\n\nFique à vontade! Quando estiver pronto para recomeçar o seu pedido ou escolher algo novo, é só me mandar uma mensagem! 😉`;
+            actions.push({ type: 'CLEAR_CART_ACTION' });
+        } 
+        
+        // Phase: Cardapio
+        else if (isMenuIntent) {
+            reply = `Com certeza! Preparei uma lista rápida com as nossas delícias para você: 😋📜\n\n`;
+            reply += `🍔 **Smash & Burgers Premium:**\n`;
+            reply += `*   **Premium Monster Burger** (Costela, queijo cheddar e bacon crocante) - *R$ 42,90*\n`;
+            reply += `*   **Smash Burger Clássico** (Prensado com picles artesanal) - *R$ 29,90*\n`;
+            reply += `*   **Chicken Crispy Supreme** (Frango crocante de dar água na boca) - *R$ 34,90*\n\n`;
+            reply += `🍟 **Para Acompanhar:**\n`;
+            reply += `*   **Fritas Rústicas Trufadas** (Com azeite de trufas e parmesão) - *R$ 28,00*\n`;
+            reply += `*   **Cebola Rings com BBQ** (Super sequinhos e crocantes) - *R$ 22,00*\n\n`;
+            reply += `🥤 **Bebidas & Sobremesas:**\n`;
+            reply += `*   **Refri Lata (Coca-Cola)** - *R$ 6,50* | **Heineken Long Neck** - *R$ 9,90*\n`;
+            reply += `*   **Pink Lemonade Artesanal** - *R$ 14,00* | **Milkshake Doce de Leite** - *R$ 19,90*\n\n`;
+            reply += `E aí, o que te deu mais água na boca? Pode me pedir que eu já coloco aqui no seu carrinho! 🍔🥤`;
+        } 
+        
+        // Phase: Check Prices
+        else if (isPriceIntent) {
+            if (identifiedItemsList.length > 0) {
+                reply = `Claro! Olha só os valores:\n\n`;
+                identifiedItemsList.forEach(m => {
+                    reply += `*   O **${m.item.name}** sai por **R$ ${m.item.price.toFixed(2).replace('.', ',')}**.\n`;
                 });
-                reply += `\n💡 **Dica:** Não se preocupe! Você pode preencher essas informações facilmente clicando no botão **'Ir para o Pagamento'** no seu carrinho logo abaixo, onde tudo está pré-configurado!`;
+                reply += `\nQuer que eu adicione algum deles no seu carrinho agora? 😊`;
             } else {
-                reply += `\nTudo pronto! Seu carrinho foi atualizado automaticamente. Clique no botão de pagamento abaixo para confirmar os dados e finalizar! 😊✨`;
+                reply = `Qual item do cardápio você quer consultar? Temos burgers a partir de R$ 29,90, acompanhamentos deliciosos e bebidas super geladas! 🍟🥤`;
             }
-        } else {
-            // General conversation fallback
-            if (/\b(ola|oi|bom dia|boa tarde|boa noite|tudo bem)\b/.test(text)) {
-                reply = `Olá! Sou o **Foody**, atendente inteligente do Burger Lounge & Grill! 🤖🍔\n\nEstou pronto para anotar seu pedido. Você pode falar naturalmente comigo, usando gírias ou tudo em uma única frase! Por exemplo:\n\n*"Quero dois Monster com bacon extra, uma coca lata e fritas, pagar com pix pra entregar"*.\n\nComo posso te ajudar hoje?`;
-            } else if (/\b(cardapio|menu|opcoes|lanches|sobremesa)\b/.test(text)) {
-                reply = `Com certeza! Nosso menu conta com burgers premium (como o **Premium Monster** 🍔), acompanhamentos crocantes (como as **Fritas Trufadas** 🍟), refrigerantes/sucos gelados 🥤 e sobremesas incríveis. \n\nVocê pode simplesmente me dizer o que quer comer e beber, que eu adiciono no seu carrinho na hora!`;
-            } else if (/\b(limpar|esvaziar|apagar)\b/.test(text)) {
-                reply = `Carrinho limpo! Quando quiser, é só me dizer o seu novo pedido. 🧹`;
+        } 
+
+        // Phase: Add or Remove Items (Conversational Ordering)
+        else if (identifiedItemsList.length > 0 || itemsToRemove.length > 0) {
+            let addMsg = "";
+            let removeMsg = "";
+
+            if (identifiedItemsList.length > 0) {
+                addMsg = `Excelente escolha! Já coloquei no seu carrinho:\n`;
+                identifiedItemsList.forEach(m => {
+                    addMsg += `*   **${m.quantity}x ${m.item.name}** ${m.notes ? `(${m.notes})` : ''} ➔ R$ ${(m.item.price * m.quantity).toFixed(2).replace('.', ',')}\n`;
+                });
+            }
+
+            if (itemsToRemove.length > 0) {
+                removeMsg = `Sem problemas! Já retirei do carrinho:\n`;
+                itemsToRemove.forEach(m => {
+                    removeMsg += `*   **${m.quantity}x ${m.item.name}** ➔ Removido\n`;
+                });
+            }
+
+            reply = `${addMsg}${addMsg && removeMsg ? '\n' : ''}${removeMsg}\n`;
+
+            // Acknowledge delivery / payment methods if present
+            if (orderType || paymentMethod) {
+                reply += `Ah, e deixei salvo aqui: `;
+                if (orderType) {
+                    reply += `vamos mandar via **${orderType === 'delivery' ? 'Tele-Entrega 📦' : orderType === 'takeaway' ? 'Retirada no Balcão' : 'Mesa/Local'}**`;
+                }
+                if (paymentMethod) {
+                    reply += `${orderType ? ' com pagamento em ' : 'pagamento em '}**${paymentMethod.toUpperCase()} 💳**`;
+                }
+                reply += `.\n\n`;
+            }
+
+            // Stateful Upselling Recommendation based on Category gaps
+            let cartCategories = currentCart.map(c => {
+                const found = menuItems.find(m => m.name === c.name);
+                return found ? found.category : 'Lanches';
+            });
+            // Update temporary list for stateful matching
+            identifiedItemsList.forEach(m => cartCategories.push(m.item.category));
+            itemsToRemove.forEach(m => {
+                const idx = cartCategories.indexOf(m.item.category);
+                if (idx >= 0) cartCategories.splice(idx, 1);
+            });
+
+            const hasBurgers = cartCategories.includes('Lanches');
+            const hasSides = cartCategories.includes('Acompanhamentos');
+            const hasDrinks = cartCategories.includes('Bebidas');
+
+            if (hasBurgers && !hasSides && !hasDrinks) {
+                reply += `🍟 *Dica do Foody:* Que tal levar uma porção de **Fritas Rústicas Trufadas** bem quentinha ou uma Coca gelada para acompanhar?`;
+            } else if (hasBurgers && hasSides && !hasDrinks) {
+                reply += `🥤 *Para acompanhar:* Deseja um refrigerante ou uma **Pink Lemonade** artesanal bem refrescante para acompanhar seu lanche e porção?`;
+            } else if (hasDrinks && !hasBurgers) {
+                reply += `🍔 *Bateu aquela fome?* Adicionei a sua bebida! Qual dos nossos burgers premium (como o **Premium Monster Burger**) você vai querer hoje?`;
             } else {
-                reply = `Hmm, não entendi muito bem. 🥺 Poderia repetir ou me dizer o que gostaria de comer? Lembre-se que você pode pedir por gírias ou falar tudo de uma vez, por exemplo: *"Quero um completo sem cebola e uma coca para tele-entrega"*!`;
+                reply += `Tudo certinho. Deseja acrescentar mais alguma coisa no seu pedido ou quer que eu te ajude a **finalizar**? 😊`;
             }
+        }
+
+        // Phase: Checkout Request OR explicitly requesting to finalize order
+        else if (isFinalizeIntent) {
+            const finalCart = currentCart;
+            if (finalCart.length === 0) {
+                reply = `Seu carrinho ainda está vazio! 🥺 Que tal escolher alguma das nossas delícias antes de finalizar? O que você quer comer hoje?`;
+            } else {
+                reply = `Maravilha! Vamos preparar tudo para mandar para a chapa. 🚀\n\n`;
+                let total = 0;
+                
+                reply += `📋 **Dá uma olhadinha no resumo do seu pedido:**\n`;
+                finalCart.forEach(item => {
+                    reply += `*   ${item.quantity}x ${item.name} (${item.notes || 'Sem observações'}) - R$ ${(item.price * item.quantity).toFixed(2).replace('.', ',')}\n`;
+                    total += item.price * item.quantity;
+                });
+                
+                reply += `\n`;
+                if (orderType) {
+                    reply += `📦 **Forma de Entrega:** ${orderType === 'delivery' ? 'Tele-Entrega 🏠' : orderType === 'takeaway' ? 'Retirada no Balcão 🏃' : 'Consumir no Local (Mesa) 🍽️'}\n`;
+                }
+                if (paymentMethod) {
+                    reply += `💳 **Forma de Pagamento:** ${paymentMethod === 'pix' ? 'PIX ⚡' : paymentMethod === 'credit_card' ? 'Cartão de Crédito/Débito 💳' : 'Dinheiro 💵'}\n`;
+                }
+
+                let missing = [];
+                if (!orderType) missing.push("escolher o modo de entrega (Mesa, Retirada ou Tele)");
+                if (!paymentMethod) missing.push("definir a forma de pagamento (PIX, Cartão ou Dinheiro)");
+                if (orderType === 'delivery' && !localStorage.getItem('ff_cust_address')) {
+                    missing.push("preencher seu endereço para entrega");
+                }
+
+                if (missing.length > 0) {
+                    reply += `⚠️ **Falta bem pouquinho!** Por favor, **feche esta janela de chat (clicando no 'X' no topo direito)** para preencher os dados restantes e clicar no botão **'Ir para o Pagamento'** no rodapé do carrinho:\n`;
+                    missing.forEach((m, idx) => {
+                        reply += `${idx + 1}. ${m}\n`;
+                    });
+                } else {
+                    reply += `✨ Está tudo perfeito! Por favor, **feche esta janela de chat (clicando no 'X' no topo direito)** e clique no botão **'Ir para o Pagamento'** no rodapé do seu carrinho para enviar o pedido direto para a nossa cozinha!`;
+                }
+            }
+        }
+
+        // Phase: Gratitude (Genuinely Human)
+        else if (isThanksIntent) {
+            reply = `Imagina, eu que agradeço! 😊 É um prazer te ajudar. Fique super à vontade para adicionar mais alguma coisa ou tirar do carrinho se mudar de ideia. Quando quiser finalizar, é só me falar! 🍔✨`;
+        }
+
+        // Fallback fallback / general conversational response
+        else {
+            reply = `Puxa, não consegui entender direitinho qual item você quer. 🥺\n\nMas olha só, você pode falar comigo de forma bem natural, por exemplo:\n` +
+                    `🔹 *"Adiciona dois Smash Clássicos sem cebola e um guaraná"* \n` +
+                    `🔹 *"Me manda um Monster Burger com bacon extra, batata frita e traz via Pix"* \n\n` +
+                    `O que você quer pedir hoje? Conta pra mim! 🍔🥤`;
         }
 
         return {

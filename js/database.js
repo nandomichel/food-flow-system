@@ -13,7 +13,9 @@ const INITIAL_MENU_ITEMS = [
     { id: 'm4', name: 'Fritas Rústicas Trufadas', description: 'Porção generosa de batatas rústicas fritas com azeite de trufas, queijo parmesão ralado na hora e alecrim fresco.', price: 28.00, category: 'Acompanhamentos', image_url: 'https://images.unsplash.com/photo-1573080496219-bb080dd4f877?w=400&q=80', ingredients: ['batata', 'azeite de trufa', 'parmesão', 'alecrim'], is_available: true },
     { id: 'm5', name: 'Cebola Rings com BBQ', description: 'Anéis de cebola gigantes empanados na farinha panko, super crocantes, acompanhados de molho barbecue defumado.', price: 22.00, category: 'Acompanhamentos', image_url: 'https://images.unsplash.com/photo-1639024471283-2bc7b3c6a267?w=400&q=80', ingredients: ['cebola', 'farinha panko', 'molho barbecue'], is_available: true },
     { id: 'm6', name: 'Pink Lemonade Artesanal', description: 'Suco refrescante de limão siciliano misturado com infusão de hibisco natural e frutas vermelhas frescas.', price: 14.00, category: 'Bebidas', image_url: 'https://images.unsplash.com/photo-1513558161293-cdaf765ed2fd?w=400&q=80', ingredients: ['limão siciliano', 'infusão de hibisco', 'frutas vermelhas'], is_available: true },
-    { id: 'm7', name: 'Milkshake Doce de Leite & Flor de Sal', description: 'Milkshake ultra cremoso batido com sorvete de baunilha, doce de leite argentino artesanal e um toque sutil de flor de sal.', price: 19.90, category: 'Sobremesas', image_url: 'https://images.unsplash.com/photo-1572490122747-3968b75cc699?w=400&q=80', ingredients: ['sorvete de baunilha', 'doce de leite', 'flor de sal'], is_available: true }
+    { id: 'm7', name: 'Milkshake Doce de Leite & Flor de Sal', description: 'Milkshake ultra cremoso batido com sorvete de baunilha, doce de leite argentino artesanal e um toque sutil de flor de sal.', price: 19.90, category: 'Sobremesas', image_url: 'https://images.unsplash.com/photo-1572490122747-3968b75cc699?w=400&q=80', ingredients: ['sorvete de baunilha', 'doce de leite', 'flor de sal'], is_available: true },
+    { id: 'm8', name: 'Refrigerante Lata (Coca-Cola)', description: 'Coca-Cola em lata 350ml trincando de gelada.', price: 6.50, category: 'Bebidas', image_url: 'https://images.unsplash.com/photo-1622483767028-3f66f32aef97?w=400&q=80', ingredients: ['refrigerante'], is_available: true },
+    { id: 'm9', name: 'Heineken Long Neck', description: 'Cerveja Heineken Pilsen 330ml bem gelada.', price: 9.90, category: 'Bebidas', image_url: 'https://images.unsplash.com/photo-1608270586620-248524c67de9?w=400&q=80', ingredients: ['cerveja'], is_available: true }
 ];
 
 const INITIAL_TABLES = [
@@ -167,7 +169,102 @@ class RealtimeDB {
                     dispatched_at: null
                 }
             ]));
+        } else {
+            // Self-migration check to ensure new drinks (m8, m9) are seeded if not present
+            try {
+                let menu = JSON.parse(localStorage.getItem('ff_menu'));
+                if (menu && Array.isArray(menu)) {
+                    const hasCoke = menu.some(m => m.id === 'm8');
+                    if (!hasCoke) {
+                        localStorage.setItem('ff_menu', JSON.stringify(INITIAL_MENU_ITEMS));
+                    }
+                }
+            } catch(e) {
+                console.error("Migration error: ", e);
+            }
         }
+        
+        if (!localStorage.getItem('ff_affiliated_devices')) {
+            localStorage.setItem('ff_affiliated_devices', JSON.stringify([]));
+        }
+
+        if (!localStorage.getItem('ff_shifts')) {
+            const initialShifts = [
+                {
+                    id: 'shift-100',
+                    opened_at: new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString(),
+                    closed_at: new Date(Date.now() - 16 * 60 * 60 * 1000).toISOString(),
+                    opened_by: 'Alice Silva',
+                    initial_cash: 150.00,
+                    sales: { pix: 320.00, credit_card: 180.00, debit_card: 95.00, cash: 120.00 },
+                    outflows: [
+                        { description: 'Troco inicial de caixa', amount: 0, type: 'initial', timestamp: new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString() },
+                        { description: 'Compra de gelo emergencial', amount: 15.00, type: 'withdrawal', timestamp: new Date(Date.now() - 20 * 60 * 60 * 1000).toISOString() }
+                    ],
+                    status: 'closed',
+                    final_cash_confirmed: 120.00
+                },
+                {
+                    id: 'shift-101',
+                    opened_at: new Date().toISOString(),
+                    closed_at: null,
+                    opened_by: 'Alice Silva',
+                    initial_cash: 200.00,
+                    sales: { pix: 0.00, credit_card: 0.00, debit_card: 0.00, cash: 0.00 },
+                    outflows: [
+                        { description: 'Troco inicial de caixa', amount: 0, type: 'initial', timestamp: new Date().toISOString() }
+                    ],
+                    status: 'open'
+                }
+            ];
+            localStorage.setItem('ff_shifts', JSON.stringify(initialShifts));
+        }
+    }
+
+    // Read Operations
+    getAffiliatedDevices() {
+        return JSON.parse(localStorage.getItem('ff_affiliated_devices')) || [];
+    }
+
+    affiliateDevice(deviceId, staffId, role, name, userAgent = 'Aparelho Desconhecido') {
+        const devices = this.getAffiliatedDevices();
+        const existingIdx = devices.findIndex(d => d.deviceId === deviceId);
+        
+        const devicePayload = {
+            deviceId,
+            staffId,
+            role,
+            name,
+            userAgent,
+            affiliated_at: new Date().toISOString(),
+            status: 'active'
+        };
+
+        if (existingIdx >= 0) {
+            devices[existingIdx] = devicePayload;
+        } else {
+            devices.push(devicePayload);
+        }
+
+        localStorage.setItem('ff_affiliated_devices', JSON.stringify(devices));
+        this.broadcast('devices_changed', devices);
+    }
+
+    revokeDevice(deviceId) {
+        const devices = this.getAffiliatedDevices();
+        const device = devices.find(d => d.deviceId === deviceId);
+        if (device) {
+            device.status = 'revoked';
+            localStorage.setItem('ff_affiliated_devices', JSON.stringify(devices));
+            this.broadcast('devices_changed', devices);
+            this.broadcast('device_revoked', deviceId);
+        }
+    }
+
+    isDeviceActive(deviceId) {
+        const devices = this.getAffiliatedDevices();
+        const device = devices.find(d => d.deviceId === deviceId);
+        return device && device.status === 'active';
     }
 
     // Read Operations
@@ -251,7 +348,7 @@ class RealtimeDB {
                 const delivery = deliveries.find(d => d.order_id === orderId);
                 if (delivery) {
                     if (status === 'preparing') delivery.status = 'queued';
-                    if (status === 'delivering') delivery.status = 'picked_up';
+                    if (status === 'delivering') delivery.status = 'delivering';
                     if (status === 'completed') delivery.status = 'delivered';
                     localStorage.setItem('ff_deliveries', JSON.stringify(deliveries));
                     this.broadcast('deliveries_changed', deliveries);
@@ -292,6 +389,84 @@ class RealtimeDB {
 
         localStorage.setItem('ff_financials', JSON.stringify(financials));
         this.broadcast('financials_changed', financials);
+
+        // Update shift totals too
+        const shifts = this.getShifts();
+        const activeShift = shifts.find(s => s.status === 'open');
+        if (activeShift) {
+            const m = order.payment_method || 'pix';
+            activeShift.sales[m] = Math.round((activeShift.sales[m] + order.total) * 100) / 100;
+            localStorage.setItem('ff_shifts', JSON.stringify(shifts));
+            this.broadcast('shifts_changed', shifts);
+        }
+    }
+
+    getShifts() {
+        return JSON.parse(localStorage.getItem('ff_shifts')) || [];
+    }
+
+    getCurrentShift() {
+        const shifts = this.getShifts();
+        return shifts.find(s => s.status === 'open') || null;
+    }
+
+    openShift(initialCash, openedBy) {
+        const shifts = this.getShifts();
+        const active = shifts.find(s => s.status === 'open');
+        if (active) return active;
+
+        const newShift = {
+            id: 'shift-' + Math.random().toString(36).substr(2, 5).toUpperCase(),
+            opened_at: new Date().toISOString(),
+            closed_at: null,
+            opened_by: openedBy || 'Operador',
+            initial_cash: parseFloat(initialCash) || 0,
+            sales: { pix: 0, credit_card: 0, debit_card: 0, cash: 0 },
+            outflows: [
+                { description: 'Troco inicial de caixa', amount: 0, type: 'initial', timestamp: new Date().toISOString() }
+            ],
+            status: 'open'
+        };
+
+        shifts.push(newShift);
+        localStorage.setItem('ff_shifts', JSON.stringify(shifts));
+        this.broadcast('shifts_changed', shifts);
+        return newShift;
+    }
+
+    logCashTransaction(type, amount, description) {
+        const shifts = this.getShifts();
+        const active = shifts.find(s => s.status === 'open');
+        if (active) {
+            active.outflows.push({
+                description: description || 'Retirada',
+                amount: parseFloat(amount) || 0,
+                type: type || 'withdrawal',
+                timestamp: new Date().toISOString()
+            });
+            localStorage.setItem('ff_shifts', JSON.stringify(shifts));
+            this.broadcast('shifts_changed', shifts);
+            return true;
+        }
+        return false;
+    }
+
+    closeShift(salesTotals, finalCashConfirmed) {
+        const shifts = this.getShifts();
+        const active = shifts.find(s => s.status === 'open');
+        if (active) {
+            active.closed_at = new Date().toISOString();
+            active.sales = salesTotals || active.sales;
+            active.status = 'closed';
+            active.final_cash_confirmed = parseFloat(finalCashConfirmed) || 0;
+            localStorage.setItem('ff_shifts', JSON.stringify(shifts));
+            this.broadcast('shifts_changed', shifts);
+            
+            // Auto open next shift with the confirmed cash
+            this.openShift(active.final_cash_confirmed, active.opened_by);
+            return active;
+        }
+        return null;
     }
 
     updateDelivery(delivery) {
