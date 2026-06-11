@@ -194,7 +194,7 @@
             <div class="driver-avatar">EL</div>
             <div>
                 <h4 style="font-size:0.95rem;">Eduardo Lima</h4>
-                <span style="font-size:0.75rem; color:var(--text-secondary);">Motoboy Interno</span>
+                <span style="font-size:0.75rem; color:var(--text-secondary); cursor:pointer; text-decoration:underline;" onclick="unlinkDevice()">Motoboy Interno (Desvincular)</span>
             </div>
         </div>
         <div class="driver-queue-status">
@@ -807,6 +807,14 @@
             
             checkAffiliation();
             location.reload();
+        }
+
+        function unlinkDevice() {
+            if (confirm("Deseja realmente desvincular este aparelho?")) {
+                localStorage.removeItem('ff_affiliated_devices');
+                sessionStorage.removeItem('ff_current_session');
+                location.reload();
+            }
         }
 
         // Init

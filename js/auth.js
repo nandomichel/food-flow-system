@@ -243,6 +243,11 @@ class AuthManager {
                         Este dispositivo está filiado ao estabelecimento sob a função de <strong>${assignedRole.toUpperCase()}</strong>.<br>
                         Você não tem permissão para acessar a interface de <strong>${requiredRole.toUpperCase()}</strong>.
                     </p>
+                    
+                    <button onclick="localStorage.removeItem('ff_affiliated_devices'); sessionStorage.removeItem('ff_current_session'); location.reload();" style="margin-bottom:25px; background:rgba(239, 68, 68, 0.15); border:1px solid #ef4444; color:#f8fafc; padding:10px 20px; border-radius:4px; cursor:pointer; font-weight:bold; transition: background 0.2s;">
+                        Desvincular Dispositivo & Tentar Novamente
+                    </button>
+
                     <div style="font-size:0.75rem; color:#64748b; background:rgba(255,255,255,0.02); padding:10px 20px; border-radius:4px; border:1px solid rgba(255,255,255,0.05);">
                         Protegido por Google Security &amp; Identity Engine
                     </div>

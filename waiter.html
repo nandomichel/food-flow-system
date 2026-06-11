@@ -210,7 +210,7 @@
             <div class="waiter-avatar">DS</div>
             <div>
                 <h4 style="font-size:0.95rem;">Daniel Souza</h4>
-                <span style="font-size:0.75rem; color:var(--text-secondary);">Garçom Ativo</span>
+                <span style="font-size:0.75rem; color:var(--text-secondary); cursor:pointer; text-decoration:underline;" onclick="unlinkDevice()">Garçom Ativo (Desvincular)</span>
             </div>
         </div>
         <button class="btn btn-outline btn-sm" onclick="scanTableQR()">
@@ -608,6 +608,14 @@
             
             checkAffiliation();
             location.reload();
+        }
+
+        function unlinkDevice() {
+            if (confirm("Deseja realmente desvincular este aparelho?")) {
+                localStorage.removeItem('ff_affiliated_devices');
+                sessionStorage.removeItem('ff_current_session');
+                location.reload();
+            }
         }
 
         // Init
