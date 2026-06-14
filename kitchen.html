@@ -8,6 +8,7 @@
     <!-- Stylesheets -->
     <link rel="stylesheet" href="css/theme.css">
     <link rel="stylesheet" href="css/components.css">
+    <script src="js/theme-toggle.js"></script>
     
     <!-- Lucide Icons -->
     <script src="https://unpkg.com/lucide@latest"></script>
@@ -318,7 +319,8 @@
         <div>
             <h2 class="text-gradient-purple" style="font-size:1.5rem;">Cozinha Realtime • Monitor de Produção</h2>
         </div>
-        <div style="display:flex; gap:20px; align-items:center;">
+        <div style="display:flex; gap:12px; align-items:center;">
+            <button class="btn-glass btn-sm theme-toggle-btn" onclick="toggleTheme()" style="padding: 8px; border-radius: var(--radius-full); width:36px; height:36px; display:flex; align-items:center; justify-content:center;" title="Alternar Tema"><i data-lucide="sun" style="width:18px; height:18px;"></i></button>
             <button class="btn btn-outline btn-sm" onclick="connectBluetoothPrinter()">
                 <i data-lucide="printer"></i> Configurar Impressora Bluetooth
             </button>

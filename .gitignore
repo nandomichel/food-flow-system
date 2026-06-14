@@ -20,9 +20,35 @@ android/local.properties
 Thumbs.db
 desktop.ini
 
-# Environment variables
+# Environment variables and credentials
 .env
-.env.local
-.env.development.local
-.env.test.local
-.env.production.local
+.env.*
+*.key
+*.pem
+credentials.json
+supabase-keys.json
+
+# LLM and Agent Cache
+.gemini/
+.gemini-agent/
+.system_generated/
+.clippy/
+
+# Conversations and Logs
+conversas/
+conversas*
+**/conversas/**
+*.jsonl
+*.log
+logs/
+transcript.jsonl
+
+# Archived files
+archived/
+/archived/
+
+# Python virtual environment and cache
+__pycache__/
+*.pyc
+.venv/
+venv/

@@ -4,6 +4,29 @@ Todas as alterações notáveis neste projeto serão documentadas neste arquivo 
 
 ---
 
+## [1.3.0] - 2026-06-14
+
+### ✨ Funcionalidades Adicionadas & Ajustes (Powergain)
+*   **Modo Claro/Escuro Universal (`js/theme-toggle.js`, `css/theme.css`)**: Implementação de sistema reativo para alternância de tema persistido em LocalStorage com propagação instantânea em tempo real via BroadcastChannel para todas as abas. Disponibilização de botão de toggle em todas as 7 telas do ecossistema.
+*   **Paleta de Cores Fome/Consumo (`css/theme.css`)**: Adicionados estilos específicos para a área do cliente utilizando tons de vermelho e amarelo pensados cientificamente para estimular o apetite e o consumo.
+*   **Usabilidade Android (`css/theme.css`)**: Inclusão de regras que garantem a exibição constante de scrollbars (`::-webkit-scrollbar`) como guia de navegação móvel e redimensionamento de botões/chips para atender aos alvos mínimos de toque (40px) exigidos pelo Android/Capacitor.
+*   **Documentação Bilíngue e Obsidian (`docs/`, `todo/`)**: Reestruturação completa das pastas `/docs/` e `/todo/` para organização modular e referenciamento via gráficos no Obsidian utilizando links baseados em WikiLinks.
+*   **Políticas de Fluxo no Repositório (`AGENTS.md`)**: Inclusão da "Lei Não Negociável de Fluxo e Versionamento" direcionando o pipeline de desenvolvimento (Plan ➔ Tasks ➔ Walkthrough ➔ CHANGELOG ➔ README ➔ Docs ➔ Git Tags).
+
+---
+
+## [1.2.0] - 2026-06-11
+
+### ✨ Funcionalidades Adicionadas & Ajustes
+*   **Provisionamento de Dispositivos por QR Code (`js/auth.js`)**: Criação de um sistema de filiação de aparelhos com bloqueio de telas para interfaces de garçom, cozinha, caixa e motoboy. O pareamento temporário exige duplo fator biométrico no painel do dono e validação em tempo real de sessões ativas pelo *Google Security Engine*.
+*   **Controle de Sangrias e Turno de Caixa (`cashier.html`, `js/database.js`)**: Implementação de controles financeiros para operadores de caixa, permitindo registrar sangrias (retiradas de caixa) diretamente na interface, realizar o fechamento do turno com conciliação física e auditar relatórios consolidados do turno atual e anterior.
+*   **Módulo Fiscal & Relatório Contábil (`owner.html`, `js/database.js`)**: Adicionado o painel de contabilidade unificada para o proprietário, com cálculos de alíquota do Simples Nacional (6%), taxa de serviço FoodFlow (12%), volume de NFC-es e a geração/exportação automática de arquivos `.txt` formatados para envio ao contador.
+*   **GPS Geofencing e Status da Corrida (`driver.html`, `js/database.js`)**: Início automático de trajeto por GPS ao se afastar mais de 80 metros da base e refinamento do fluxo operacional (Aceitar -> Retirar -> Iniciar -> Cheguei ao Destino -> Entregue). A fila de novas corridas é suspensa durante trajetos ativos.
+*   **Melhorias de Usabilidade e Checkout (`client.html`, `js/ai-engine.js`)**: Tratamento aprimorado de nomes de logradouros no autocomplete via Nominatim com fallbacks inteligentes, e opção universal de pagamento em Dinheiro para todas as modalidades (Mesa, Retirada e Tele-Entrega), com filtragem dinâmica de campos (ex.: troco) dependendo do tipo do pedido.
+*   **Menu Sincronizado em Tempo Real (`cashier.html`, `client.html`)**: Permissão para que o operador de caixa gerencie o cardápio (adicionar, editar, excluir, importar XML) com sincronização imediata para o catálogo de clientes por meio de BroadcastChannel.
+
+---
+
 ## [1.1.0] - 2026-06-05
 
 ### ✨ Funcionalidades Adicionadas & Ajustes

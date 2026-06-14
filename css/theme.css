@@ -168,3 +168,95 @@ a:hover {
     border-color: rgba(255, 255, 255, 0.12);
     box-shadow: var(--shadow-lg), 0 0 25px 0 rgba(99, 102, 241, 0.08);
 }
+
+/* ==========================================================================
+   Modo Claro (Light Mode Theme Overrides)
+   ========================================================================== */
+html.light-mode {
+    --bg-base: #f8fafc;             /* Light Slate Background */
+    --bg-surface: #ffffff;          /* Pure White Card Background */
+    --bg-surface-elevated: #f1f5f9;    /* Soft Gray container */
+    --border-color: #cbd5e1;        /* Visible slate border */
+    --border-glow: rgba(249, 115, 22, 0.08);
+
+    /* Text Colors */
+    --text-primary: #0f172a;        /* Deep slate text */
+    --text-secondary: #475569;      /* Muted text */
+    --text-muted: #94a3b8;          /* Light gray text */
+
+    /* Glassmorphism Overrides */
+    --glass-bg: rgba(255, 255, 255, 0.82);
+    --glass-border: rgba(15, 23, 42, 0.08);
+    --glow-card: 0 4px 15px rgba(15, 23, 42, 0.04);
+}
+
+/* Light mode background gradient adjustment */
+html.light-mode body {
+    background-image: 
+        radial-gradient(at 0% 0%, rgba(99, 102, 241, 0.04) 0px, transparent 50%),
+        radial-gradient(at 100% 100%, rgba(249, 115, 22, 0.03) 0px, transparent 50%);
+}
+
+/* Glass card hover in light mode */
+html.light-mode .glass-card:hover {
+    border-color: rgba(15, 23, 42, 0.18);
+    box-shadow: var(--shadow-lg), 0 0 20px 0 rgba(15, 23, 42, 0.05);
+}
+
+/* ==========================================================================
+   Paleta Fome / Consumo (Client App Hunger Colors)
+   ========================================================================== */
+body.client-page, html.light-mode body.client-page {
+    /* Brand Accents */
+    --primary: #dc2626;             /* Crimson Red (Instigates Hunger) */
+    --primary-hover: #b91c1c;       /* Darker Red */
+    --primary-glow: rgba(220, 38, 38, 0.25);
+    
+    --secondary: #eab308;           /* Golden Yellow Accent */
+    --secondary-hover: #ca8a04;
+    --secondary-glow: rgba(234, 179, 8, 0.2);
+}
+
+/* Banner Client Page adjustments for Red/Yellow theme */
+body.client-page .client-banner {
+    background: linear-gradient(135deg, rgba(220, 38, 38, 0.1) 0%, rgba(234, 179, 8, 0.03) 100%);
+    border: 1px dashed rgba(220, 38, 38, 0.25);
+}
+
+/* ==========================================================================
+   Android Scrollbar Visibility & Tap Targets
+   ========================================================================== */
+/* Force scrollbars to be always visible and touch-scrollable on Mobile Chrome */
+::-webkit-scrollbar {
+    width: 6px !important;
+    height: 6px !important;
+    display: block !important;
+}
+
+::-webkit-scrollbar-track {
+    background: var(--bg-surface-elevated);
+}
+
+::-webkit-scrollbar-thumb {
+    background: var(--primary);
+    border-radius: var(--radius-full);
+}
+
+::-webkit-scrollbar-thumb:hover {
+    background: var(--primary-hover);
+}
+
+/* Smooth scrolling for cards and layout columns on touch screens */
+.column-body, .cart-drawer-content, .chat-messages {
+    -webkit-overflow-scrolling: touch;
+    scroll-behavior: smooth;
+}
+
+/* Minimum Tap Target sizes for mobile/Android elements */
+.btn, .cat-chip, .qty-btn, .theme-toggle-btn {
+    min-height: 40px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+

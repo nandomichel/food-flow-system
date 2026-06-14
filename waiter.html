@@ -8,6 +8,7 @@
     <!-- Stylesheets -->
     <link rel="stylesheet" href="css/theme.css">
     <link rel="stylesheet" href="css/components.css">
+    <script src="js/theme-toggle.js"></script>
     
     <!-- Lucide Icons -->
     <script src="https://unpkg.com/lucide@latest"></script>
@@ -22,7 +23,7 @@
             min-height: 100vh;
             padding-bottom: 30px;
         }
-
+ 
         .waiter-header {
             padding: 20px;
             background: var(--bg-surface);
@@ -31,13 +32,13 @@
             justify-content: space-between;
             align-items: center;
         }
-
+ 
         .waiter-profile {
             display: flex;
             align-items: center;
             gap: 10px;
         }
-
+ 
         .waiter-avatar {
             width: 38px;
             height: 38px;
@@ -49,14 +50,14 @@
             justify-content: center;
             font-weight: bold;
         }
-
+ 
         .tables-grid {
             display: grid;
             grid-template-columns: repeat(2, 1fr);
             gap: 15px;
             padding: 20px;
         }
-
+ 
         .table-card {
             padding: 25px 15px;
             text-align: center;
@@ -69,25 +70,25 @@
             justify-content: center;
             gap: 10px;
         }
-
+ 
         .table-card.available {
             background: rgba(16, 185, 129, 0.05);
             border: 1px solid rgba(16, 185, 129, 0.2);
             color: var(--success);
         }
-
+ 
         .table-card.busy {
             background: rgba(249, 115, 22, 0.05);
             border: 1px solid rgba(249, 115, 22, 0.2);
             color: var(--primary);
         }
-
+ 
         .table-card.bill-requested {
             background: rgba(239, 68, 68, 0.05);
             border: 1px solid rgba(239, 68, 68, 0.2);
             color: var(--danger);
         }
-
+ 
         .table-icon-wrapper {
             width: 44px;
             height: 44px;
@@ -98,24 +99,24 @@
             background: rgba(255, 255, 255, 0.03);
             border: 1px solid var(--border-color);
         }
-
+ 
         .table-card.available .table-icon-wrapper { border-color: rgba(16, 185, 129, 0.3); color: var(--success); }
         .table-card.busy .table-icon-wrapper { border-color: rgba(249, 115, 22, 0.3); color: var(--primary); }
         .table-card.bill-requested .table-icon-wrapper { border-color: rgba(239, 68, 68, 0.3); color: var(--danger); }
-
+ 
         .table-name {
             font-size: 1.15rem;
             font-weight: 700;
             font-family: var(--font-heading);
         }
-
+ 
         .table-status-label {
             font-size: 0.75rem;
             text-transform: uppercase;
             letter-spacing: 0.05em;
             font-weight: bold;
         }
-
+ 
         /* Order Launcher Form */
         .launcher-sheet-overlay {
             position: fixed;
@@ -135,12 +136,12 @@
             pointer-events: none;
             transition: var(--transition-normal);
         }
-
+ 
         .launcher-sheet-overlay.active {
             opacity: 1;
             pointer-events: auto;
         }
-
+ 
         .launcher-sheet {
             background: var(--bg-surface);
             border-top: 1px solid var(--border-color);
@@ -152,11 +153,11 @@
             transform: translateY(100px);
             transition: var(--transition-normal);
         }
-
+ 
         .launcher-sheet-overlay.active .launcher-sheet {
             transform: translateY(0);
         }
-
+ 
         .table-detail-header {
             display: flex;
             justify-content: space-between;
@@ -165,7 +166,7 @@
             border-bottom: 1px solid var(--border-color);
             padding-bottom: 15px;
         }
-
+ 
         .product-picker-row {
             display: flex;
             align-items: center;
@@ -203,7 +204,7 @@
             </div>
         </div>
     </div>
-
+ 
     <!-- Header -->
     <header class="waiter-header">
         <div class="waiter-profile">
@@ -213,10 +214,14 @@
                 <span style="font-size:0.75rem; color:var(--text-secondary); cursor:pointer; text-decoration:underline;" onclick="unlinkDevice()">Garçom Ativo (Desvincular)</span>
             </div>
         </div>
-        <button class="btn btn-outline btn-sm" onclick="scanTableQR()">
-            <i data-lucide="qr-code"></i> Sincronizar Mesa
-        </button>
+        <div style="display:flex; align-items:center; gap:8px;">
+            <button class="btn-glass btn-sm theme-toggle-btn" onclick="toggleTheme()" style="padding: 8px; border-radius: var(--radius-full); width:36px; height:36px; display:flex; align-items:center; justify-content:center;" title="Alternar Tema"><i data-lucide="sun" style="width:18px; height:18px;"></i></button>
+            <button class="btn btn-outline btn-sm" onclick="scanTableQR()">
+                <i data-lucide="qr-code"></i> Sincronizar Mesa
+            </button>
+        </div>
     </header>
+
 
     <div style="padding: 20px 20px 0 20px;">
         <h3 style="font-size: 1.15rem; font-family: var(--font-heading); margin-bottom: 5px;">Salão Principal</h3>

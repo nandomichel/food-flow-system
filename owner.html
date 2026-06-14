@@ -8,6 +8,7 @@
     <!-- Stylesheets -->
     <link rel="stylesheet" href="css/theme.css">
     <link rel="stylesheet" href="css/components.css">
+    <script src="js/theme-toggle.js"></script>
     
     <!-- Chart.js via CDN for outstanding interactive graphs -->
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
@@ -190,9 +191,12 @@
             </div>
         </div>
         
-        <div>
-            <span style="font-size:0.75rem; color:var(--text-muted);">Período de Apuração</span><br>
-            <strong style="font-size:1.05rem;"><i data-lucide="calendar" style="width:14px; height:14px; display:inline-block; vertical-align:middle;"></i> Últimos 30 Dias</strong>
+        <div style="display:flex; align-items:center; gap:15px;">
+            <button class="btn-glass btn-sm theme-toggle-btn" onclick="toggleTheme()" style="padding: 8px; border-radius: var(--radius-full); width:36px; height:36px; display:flex; align-items:center; justify-content:center;" title="Alternar Tema"><i data-lucide="sun" style="width:18px; height:18px;"></i></button>
+            <div>
+                <span style="font-size:0.75rem; color:var(--text-muted);">Período de Apuração</span><br>
+                <strong style="font-size:1.05rem;"><i data-lucide="calendar" style="width:14px; height:14px; display:inline-block; vertical-align:middle;"></i> Últimos 30 Dias</strong>
+            </div>
         </div>
     </header>
 

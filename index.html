@@ -9,6 +9,7 @@
     <!-- Stylesheets -->
     <link rel="stylesheet" href="css/theme.css">
     <link rel="stylesheet" href="css/components.css">
+    <script src="js/theme-toggle.js"></script>
     
     <!-- Lucide Icons for premium vector icons -->
     <script src="https://unpkg.com/lucide@latest"></script>
@@ -237,7 +238,10 @@
     <div class="hub-container">
         
         <!-- Header -->
-        <header class="header">
+        <header class="header" style="position: relative;">
+            <div style="position: absolute; right: 20px; top: 0;">
+                <button class="btn-glass btn-sm theme-toggle-btn" onclick="toggleTheme()" style="padding: 8px; border-radius: var(--radius-full); width:36px; height:36px; display:flex; align-items:center; justify-content:center;" title="Alternar Tema"><i data-lucide="sun" style="width:18px; height:18px;"></i></button>
+            </div>
             <h1><span class="text-gradient">FoodFlow</span> Suite</h1>
             <p>Um ecossistema completo e inteligente em tempo real para controle absoluto e automação do seu estabelecimento de alimentação.</p>
         </header>

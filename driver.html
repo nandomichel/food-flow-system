@@ -8,6 +8,7 @@
     <!-- Stylesheets -->
     <link rel="stylesheet" href="css/theme.css">
     <link rel="stylesheet" href="css/components.css">
+    <script src="js/theme-toggle.js"></script>
     
     <!-- Leaflet.js for interactive mapping (Free/Open Source alternative to Maps API) -->
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
@@ -197,8 +198,11 @@
                 <span style="font-size:0.75rem; color:var(--text-secondary); cursor:pointer; text-decoration:underline;" onclick="unlinkDevice()">Motoboy Interno (Desvincular)</span>
             </div>
         </div>
-        <div class="driver-queue-status">
-            <i data-lucide="award" style="width:12px; height:12px; display:inline-block; vertical-align:middle;"></i> Fila: 1º Da Vez
+        <div style="display:flex; align-items:center; gap:8px;">
+            <button class="btn-glass btn-sm theme-toggle-btn" onclick="toggleTheme()" style="padding: 8px; border-radius: var(--radius-full); width:36px; height:36px; display:flex; align-items:center; justify-content:center;" title="Alternar Tema"><i data-lucide="sun" style="width:18px; height:18px;"></i></button>
+            <div class="driver-queue-status">
+                <i data-lucide="award" style="width:12px; height:12px; display:inline-block; vertical-align:middle;"></i> Fila: 1º Da Vez
+            </div>
         </div>
     </header>
 
