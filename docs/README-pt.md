@@ -36,6 +36,9 @@ graph TD
     %% Integrador
     Integration --> Int_Arch[docs/integrador/arquitetura_e_sincronizacao.md]
     Integration --> Int_Build[docs/integrador/build_e_deploy.md]
+    Integration --> Int_ADR[docs/integrador/adr-0001-marketplace-frota-propria.md]
+    Integration --> Int_ADR2[docs/integrador/adr-0002-infra-propria-e-pagamento-iugu.md]
+    Int_ADR2 -.-> Int_ADR
 
     %% Conexões cruzadas
     Rest_Dev -.-> Int_Arch
@@ -72,6 +75,8 @@ Gerenciamento de rotas e acerto de motoristas:
 Guias de engenharia e infraestrutura:
 *   [[docs/integrador/arquitetura_e_sincronizacao|Arquitetura de Sincronização Híbrida]] - Sincronização local em tempo real via BroadcastChannel/LocalStorage e Supabase Layer.
 *   [[docs/integrador/build_e_deploy|Guia de Builds, Compilação e Deploy Contínuo]] - Compilação de pacotes Desktop (Electron) e Mobile (Capacitor/Android) e Deploy com Google Jules no Render.com.
+*   [[docs/integrador/adr-0001-marketplace-frota-propria|ADR-0001: Marketplace Multi-Loja com Frota Própria]] ⭐ **novo** - Decisão arquitetural para evoluir ao modelo iFood com despacho restrito à frota do próprio lojista (PT/EN).
+*   [[docs/integrador/adr-0002-infra-propria-e-pagamento-iugu|ADR-0002: Infra Própria + Pagamento via Iugu (split/BaaS)]] ⭐ **novo** - Backbone em datacenter próprio (Supabase OSS self-hosted) e receita por revenue-share via Iugu, sem cobrança separada ao lojista (PT/EN).
 
 ---
 

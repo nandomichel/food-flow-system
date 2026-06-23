@@ -1,0 +1,25 @@
+# ==========================================================================
+# FoodFlow — Caddyfile (HTTPS automático via Let's Encrypt)
+# Requisitos: portas 80 e 443 abertas e DNS de FOODFLOW_DOMAIN/API_DOMAIN
+# apontando para o IP público do servidor.
+# ==========================================================================
+
+# API (Supabase) — proxy para o Kong do stack (porta interna 8000)
+{$API_DOMAIN} {
+	encode gzip zstd
+	reverse_proxy kong:8000
+}
+
+# Apps do FoodFlow (estáticos: index/client/cashier/kitchen/waiter/driver/owner)
+{$FOODFLOW_DOMAIN} {
+	encode gzip zstd
+	root * /srv
+	file_server
+	# SPA-friendly: cai no index se a rota não existir como arquivo
+	try_files {path} {path}/ /index.html
+	header {
+		# Cabeçalhos de segurança básicos
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+	}
+}

@@ -1,0 +1,35 @@
+# ==========================================================================
+# FoodFlow — Overlay de borda (Caddy) para o stack Supabase OSS self-hosted
+# Uso (dentro de supabase-project/, junto do docker-compose.yml do Supabase):
+#   docker compose -f docker-compose.yml -f docker-compose.foodflow.yml up -d
+#
+# Sobe um Caddy único (HTTPS automático) que:
+#   - serve os apps estáticos do FoodFlow em ${FOODFLOW_DOMAIN}
+#   - faz proxy da API (Kong do Supabase) em ${API_DOMAIN}
+# Por compartilhar a rede do compose do Supabase, alcança o serviço "kong".
+# NÃO use junto do docker-compose.caddy.yml do Supabase (conflito na porta 443).
+# ==========================================================================
+
+services:
+  foodflow-web:
+    image: caddy:2-alpine
+    container_name: foodflow-web
+    restart: unless-stopped
+    depends_on:
+      - kong
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      FOODFLOW_DOMAIN: ${FOODFLOW_DOMAIN}
+      API_DOMAIN: ${API_DOMAIN}
+    volumes:
+      # Caminho ABSOLUTO do repositório food-flow-system no servidor (somente leitura)
+      - ${FOODFLOW_DIR}:/srv:ro
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - foodflow_caddy_data:/data
+      - foodflow_caddy_config:/config
+
+volumes:
+  foodflow_caddy_data:
+  foodflow_caddy_config:
