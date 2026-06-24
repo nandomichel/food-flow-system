@@ -38,7 +38,9 @@ graph TD
     Integration --> Int_Build[docs/integrador/build_e_deploy.md]
     Integration --> Int_ADR[docs/integrador/adr-0001-marketplace-frota-propria.md]
     Integration --> Int_ADR2[docs/integrador/adr-0002-infra-propria-e-pagamento-iugu.md]
+    Integration --> Int_ADR3[docs/integrador/adr-0003-entrega-e-seguranca-front.md]
     Int_ADR2 -.-> Int_ADR
+    Int_ADR3 -.-> Int_ADR
 
     %% Conexões cruzadas
     Rest_Dev -.-> Int_Arch
@@ -77,6 +79,7 @@ Guias de engenharia e infraestrutura:
 *   [[docs/integrador/build_e_deploy|Guia de Builds, Compilação e Deploy Contínuo]] - Compilação de pacotes Desktop (Electron) e Mobile (Capacitor/Android) e Deploy com Google Jules no Render.com.
 *   [[docs/integrador/adr-0001-marketplace-frota-propria|ADR-0001: Marketplace Multi-Loja com Frota Própria]] ⭐ **novo** - Decisão arquitetural para evoluir ao modelo iFood com despacho restrito à frota do próprio lojista (PT/EN).
 *   [[docs/integrador/adr-0002-infra-propria-e-pagamento-iugu|ADR-0002: Infra Própria + Pagamento via Iugu (split/BaaS)]] ⭐ **novo** - Backbone em datacenter próprio (Supabase OSS self-hosted) e receita por revenue-share via Iugu, sem cobrança separada ao lojista (PT/EN).
+*   [[docs/integrador/adr-0003-entrega-e-seguranca-front|ADR-0003: Entrega e Segurança do Front]] ⭐ **novo** - Build com SRI, edge/worker com nonce, CSP estrita, criptografia/assinatura em todas as transações e mecanismos de controle (WAF, rate-limit, bot, atestação) (PT/EN).
 
 ---
 
