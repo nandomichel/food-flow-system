@@ -4,6 +4,17 @@ Todas as alterações notáveis neste projeto serão documentadas neste arquivo 
 
 ---
 
+## [2.0.0] - 2026-06-26
+
+### ✨ Funcionalidades Adicionadas & Ajustes (Powergain)
+*   **Fundações de Nuvem e Sincronização Realtime (`js/sync-engine.js`)**: Criação da engine de sincronização baseada em cache write-through e fila outbox no LocalStorage para garantir resiliência offline-first sem quebrar a emulação de banco local (`js/database.js`).
+*   **Interface de Pagamento Unificada (`js/payments/payment-gateway.js`)**: Implementação de contrato abstrato e desacoplado que define as assinaturas comuns para operadoras de pagamento, permitindo a substituição ágil do gateway.
+*   **Provedor Iugu Integrado (`js/payments/iugu-provider.client.js`, `js/payments/iugu-provider.server.js`)**: Integração completa da Iugu para faturamento e processamento (cartão de crédito com split de tarifas e PIX dinâmico), suportando regras de comissão (12% da plataforma e restante para subconta do lojista) de forma segura separando lógica client-side (tokenização PCI-compliant) e server-side (chave secreta).
+*   **Segurança e Arquitetura do Front-end (`docs/integrador/adr-0003-entrega-e-seguranca-front*.md`)**: Proposição do ADR-0003 detalhando o plano de endurecimento da entrega de front-end: SRI (Subresource Integrity), CSP com nonce de borda, Trusted Types e políticas de controle (WAF/rate-limit).
+*   **Infraestrutura e Migrações de Produção (`infra/`, `js/migrations/`)**: Implementação do script de migrações (`infra/apply-migrations.sh`) e arquivos de backup com suporte a docker-compose e configuração Caddyfile (`infra/Caddyfile`) para deploy em ambiente de produção com SSL automático.
+
+---
+
 ## [1.3.0] - 2026-06-14
 
 ### ✨ Funcionalidades Adicionadas & Ajustes (Powergain)

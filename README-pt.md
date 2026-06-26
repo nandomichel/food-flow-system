@@ -33,6 +33,21 @@ O hub central e os respectivos aplicativos estão distribuídos nos seguintes ar
 * **`driver.html` - App do Motoboy**: Roteador interativo de alto contraste para visibilidade à noite, com fluxo operacional completo (Aceitar -> Retirar -> Em Rota -> No Local -> Entregue) e suspensão automática de novas corridas durante a rota.
 * **`owner.html` - Dashboard Administrativo**: Painel administrativo com gráficos de faturamento em tempo real (*Chart.js*), produtividade de equipe, IA preditiva de demanda, gerador de relatórios contábeis e gerenciamento de dispositivos.
 
+## 🛠️ Novas Funcionalidades Adicionadas (Versão 2.0.0)
+
+### ☁️ 1. Sincronização em Nuvem Híbrida e Outbox Resiliente
+*   **Sync Engine (`js/sync-engine.js`)**: Mecanismo de sincronização robusto que atua como um invólucro (wrapper) sobre as chamadas do banco local `database.js`. Mantém o funcionamento local offline-first íntegro e gerencia uma fila local de mutações (outbox) em LocalStorage, garantindo reenvio resiliente das ações para o Supabase quando há rede estável, sem risco de duplicidade de registros (idempotência via UUID).
+
+### 💳 2. Gateway de Pagamento Abstrato e Integração Iugu
+*   **Contrato Unificado (`js/payments/payment-gateway.js`)**: Design de porta/adaptador (Ports & Adapters) para isolar o ecossistema de provedores específicos de pagamento, facilitando trocas futuras.
+*   **Split de Tarifas e KYC da Iugu**: Integração com as APIs da Iugu para divisão automática das vendas (12% taxa FoodFlow retida e o restante repassado para a subconta do lojista parceiro), com divisão estrita de responsabilidades: tokenização segura no client-side (sem tocar dados do cartão) e faturamento/estorno no server-side.
+
+### 🔒 3. Diretrizes de Endurecimento e Segurança do Front-end (ADR-0003)
+*   Documentação detalhada e especificações arquiteturais para endurecimento de segurança do front-end (`docs/integrador/adr-0003-entrega-e-seguranca-front*`), prevendo auditoria de scripts (SRI), CSP baseada em nonce de borda, Trusted Types e mitigação contra ataques de repetição e bots.
+
+### 🏗️ 4. Infraestrutura de Produção e Migrações Automatizadas
+*   Arquivos de deploy contendo Caddyfile para SSL automático, docker-compose para espelhamento em datacenter próprio e scripts de migração de schema SQL (`infra/apply-migrations.sh`) facilitando rollbacks.
+
 ---
 
 ## 🛠️ Novas Funcionalidades Adicionadas (Versão 1.3.0)

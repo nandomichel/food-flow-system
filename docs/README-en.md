@@ -32,8 +32,12 @@ Route optimization and courier management:
 Engineering guides and deployment:
 *   [[docs/integrador/arquitetura_e_sincronizacao|Hybrid Synchronization Architecture]] - Real-time sync via BroadcastChannel/LocalStorage and Supabase Realtime fallback.
 *   [[docs/integrador/build_e_deploy|Build, Packaging, and Continuous Deploy]] - Native Electron (desktop), Capacitor/Android (mobile), and Google Jules self-healing builds on Render.com.
+*   [[docs/integrador/adr-0001-marketplace-frota-propria|ADR-0001: Multi-Store Marketplace with Own Fleet]] ⭐ **new** - Architectural decision to evolve into an iFood-like model with dispatch restricted to the merchant's own fleet (PT/EN).
+*   [[docs/integrador/adr-0002-infra-propria-e-pagamento-iugu|ADR-0002: Self-Hosted Infrastructure + Iugu Payments (split/BaaS)]] ⭐ **new** - Backbone on self-hosted data center (Supabase OSS) and revenue-share billing via Iugu, with no upfront cost to the merchant (PT/EN).
+*   [[docs/integrador/adr-0003-entrega-e-seguranca-front|ADR-0003: Front-End Security and Delivery]] ⭐ **new** - Build with SRI, edge/worker with nonce, strict CSP, secure transaction signing, and control mechanisms (WAF, rate-limiting, bots, device attestation) (PT/EN).
 
 ---
+
 
 ## 🔗 Links
 *   [[docs/README-pt|Versão em Português]]

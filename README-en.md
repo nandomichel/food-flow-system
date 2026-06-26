@@ -33,6 +33,23 @@ The system operates **100% in real-time (Realtime Sync)** and comes equipped wit
 
 ---
 
+## 🛠️ New Features (Version 2.0.0)
+
+### ☁️ 1. Hybrid Cloud Synchronization and Resilient Outbox
+*   **Sync Engine (`js/sync-engine.js`)**: A robust sync wrapper around the local database `database.js`. Keeps offline-first execution intact while handling a local outbox queue in LocalStorage, ensuring eventual consistency with Supabase via idempotent actions (using client-generated UUIDs).
+
+### 💳 2. Abstract Payment Gateway & Iugu Provider
+*   **Unified Interface (`js/payments/payment-gateway.js`)**: Ports-and-adapters design pattern to decouple payments processing from specific APIs, enabling quick merchant-side replacements.
+*   **Fee Split & Iugu KYC**: Integrates with Iugu APIs for split billing (retaining the 12% platform fee, routing the rest directly to the merchant subaccount), with client-side tokenization (avoiding raw card numbers hitting the backend) and server-side charging/refunds.
+
+### 🔒 3. Front-End Hardening & Security (ADR-0003)
+*   Detailed architectural specifications for frontend security hardening (`docs/integrador/adr-0003-entrega-e-seguranca-front*`), detailing script integrity hashing (SRI), edge worker nonce injection, strict CSP, cryptographic request signing, and bot/rate-limit mitigations.
+
+### 🏗️ 4. Production-Ready Infrastructure & Migrations
+*   Caddyfile for automatic SSL, docker-compose configuration for self-hosting in custom datacenters, and database migration scripts (`infra/apply-migrations.sh`) supporting easy database rollbacks.
+
+---
+
 ## 🛠️ New Features (Version 1.3.0)
 
 ### 🌓 1. Universal Light / Dark Theme Toggle

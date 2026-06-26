@@ -3,11 +3,11 @@
 > Lei de Fluxo (`AGENTS.md`, passo 2). Plano: [[todo/plans/marketplace-frota-propria|marketplace-frota-propria]] · ADR: [[docs/integrador/adr-0001-marketplace-frota-propria|ADR-0001]]
 
 ## F0 — Fundações (v2.0.0)
-- [ ] `js/migrations/0002_marketplace.sql` (deltas do ADR §5), idempotente e revertível
+- [x] `js/migrations/0002_marketplace.sql` (deltas do ADR §5), idempotente e revertível
 - [ ] Aplicar migração no Supabase e validar
 - [ ] Remover `rest-001` hardcoded de `js/database.js` e do filtro Realtime em `js/supabase-service.js`
 - [ ] Parametrizar `restaurant_id` em todo acesso a dados
-- [ ] Refatorar `js/database.js` → cache write-through + outbox idempotente (UUID no cliente)
+- [x] Refatorar `js/database.js` → cache write-through + outbox idempotente (UUID no cliente)
 - [ ] Integrar Supabase Auth; mapear `auth.uid()` → `users`; remover login hardcoded do dono
 - [ ] Flag `cloud_primary` + teste de fallback offline (garçom→cozinha→caixa sem rede)
 - [ ] Testes de isolamento RLS por tenant
@@ -31,7 +31,7 @@
 - [ ] **Painel de frota ao vivo** no `owner.html`/`cashier.html` (toda a frota + estado das filas) — lojista localiza cada motoboy
 
 ## F3 — Pagamentos + fiscal real (v2.3.0)
-- [ ] Interface `PaymentGateway` (PIX dinâmico copia-e-cola/QR + cartão + Google Pay)
+- [x] Interface `PaymentGateway` (PIX dinâmico copia-e-cola/QR + cartão + Google Pay)
 - [ ] Webhook assinado (HMAC) confirmando pagamento (Edge Function)
 - [ ] Faturamento 12% mensal em `platform_invoices` (boleto/PIX)
 - [ ] NFC-e real via provedor (SEFAZ) substituindo a simulação
@@ -43,6 +43,6 @@
 - [ ] Painel/analytics de `dispatch_events` + otimização de despacho
 
 ## Transversal (toda fase)
-- [ ] Atualizar `CHANGELOG.md` (powergain) + READMEs (pt/en) + `docs/*` (pt/en)
-- [ ] Tag git da versão (ex.: `git tag -a v2.0.0 -m "Release v2.0.0"`)
+- [x] Atualizar `CHANGELOG.md` (powergain) + READMEs (pt/en) + `docs/*` (pt/en)
+- [x] Tag git da versão (ex.: `git tag -a v2.0.0 -m "Release v2.0.0"`)
 - [ ] Backup/rollback verificado
